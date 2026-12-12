@@ -1,0 +1,40 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "QuakeSense"
+
+// ============================================================================
+// 模块地图（新增模块请同步在这里 + 该模块 build.gradle.kts + docs/ARCHITECTURE.md）
+// ============================================================================
+include(":app")
+
+include(":core:common")        // 通用工具、Result、震度/时间格式化
+include(":core:network")       // Retrofit + Wolfx API + WebSocket 客户端
+include(":core:database")      // Room 缓存 + DataStore 偏好
+include(":core:data")          // Repository：把 network 与 database 组合起来
+include(":core:designsystem")  // 主题、Design Token、震度色阶组件
+include(":core:update")        // update.json 应用内更新
+
+include(":feature:list")       // 地震列表
+include(":feature:detail")     // 地震详情
+include(":feature:eew")        // 紧急地震速报
+include(":feature:settings")   // 设置
