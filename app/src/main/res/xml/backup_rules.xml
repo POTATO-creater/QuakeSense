@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- 只备份用户偏好，不备份缓存的 API 数据 -->
+    <include domain="sharedpref" path="." />
+    <exclude domain="database" path="quake.db" />
+</full-backup-content>

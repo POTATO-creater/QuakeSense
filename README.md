@@ -1,0 +1,246 @@
+# 震知 QuakeSense（v0.0.1 内测版）
+
+> 应用名：**震知**　包名：`com.zhenzhi.quakesense`
+
+一个 Android 端的地震信息与紧急地震速报应用。数据来自 [Wolfx Open API](https://wolfx.jp/docs/open-api)，
+转发中国地震台网（CENC）与日本气象厅（JMA）的官方发布。
+
+> **免责声明**：本项目是个人学习作品，非官方应用。所有地震与预警信息仅供参考，
+> **紧急情况下请以当地官方机构发布的权威信息为准**。开发者不对依赖本应用所做的任何决定承担责任。
+
+---
+
+## 1. 这个版本能做什么 / 不能做什么
+
+| 能做到 | 说明 |
+|---|---|
+| 地震列表 | 中国地震台网 + 日本气象厅，最多各 50 条，按发震时刻倒序 |
+| 地震详情 | 震度/烈度、震级、深度、震中坐标、发布机构、测定状态 |
+| 紧急地震速报 | 后台前台服务监听 WebSocket，按震度阈值推送本地通知 + 应用内全屏告警 |
+| 离线可用 | Room 缓存历史记录，断网也能看；正常机 7 天 / 1GB 低端机 3 天（自动分级） |
+| 应用内更新 | 从 GitHub Release 读取 `update.json`，自动检查、下载、校验 SHA-256、调起安装 |
+| 双通道 CI/CD | push 出 debug APK；打 tag 出签名 APK/AAB 并自动发布 Release |
+
+| 暂不支持（v0.1 计划） | 原因 |
+|---|---|
+| 震中地图 | 需要接入高德/Google Maps SDK 与 API Key，v0.0.1 不引入外部密钥 |
+| 津波/特别情报界面 | 接口已接入数据层（`fetchTsunami` / `fetchSpecialReports`），UI 待做 |
+| 开机自启、强杀保活 | 需要引导用户关闭电池优化，属体验优化项 |
+| 多语言 | 资源目录已留 `zh/ja/en`，v0.0.1 只有中文文案 |
+| 代码混淆 | release 暂关 minify，避免序列化在 R8 下被裁掉 |
+
+---
+
+## 2. 目录地图
+
+```
+QuakeSense/
+├── app/                        壳工程：只做组装，不写业务
+│   ├── AppContainer.kt         手动依赖注入容器（对象图全在这里）
+│   ├── MainActivity.kt         唯一 Activity，挂 Compose
+│   ├── QuakeSenseApp.kt      NavHost + 全局浮层挂载点
+│   ├── UpdatePromptDialog.kt   全局更新弹窗
+│   └── build.gradle.kts        签名、版本号、BuildConfig 注入
+│
+├── core/
+│   ├── common/                 Result 封装、震度模型、时区解析、格式化
+│   │   ├── ApiResult.kt
+│   │   ├── SeismicIntensity.kt  ★ 中日两套震度体系的统一模型
+│   │   ├── TimeFormats.kt       ★ UTC+8 / UTC+9 / ISO 三种时间解析
+│   │   └── Formatters.kt
+│   ├── network/                Retrofit + Wolfx API + WebSocket
+│   │   ├── WolfxApi.kt          ★ 所有接口定义（改接口先看这里）
+│   │   ├── WolfxDtosParser.kt   ★ 容错解析（最重要、最易出错的文件）
+│   │   ├── WolfxRemoteDataSource.kt
+│   │   ├── EewSocketClient.kt   WebSocket + 指数退避重连
+│   │   └── model/Models.kt      ★ 领域模型（Earthquake / EewAlert / TsunamiStatus）
+│   ├── database/               Room + DataStore
+│   │   ├── QuakeDatabase.kt     实体、DAO、领域模型互转
+│   │   ├── UserPreferences.kt   用户设置（数据源、阈值、主题、跳过版本）
+│   │   └── PreferencesDataStore.kt
+│   ├── data/                   Repository：唯一的数据入口
+│   │   └── EarthquakeRepository.kt  ★ 离线优先策略在这里
+│   ├── designsystem/           主题、震度色阶、通用组件
+│   │   ├── Theme.kt             ★ 配色与震度色阶，改颜色只改这里
+│   │   └── Components.kt
+│   └── update/                 应用内更新
+│       ├── UpdateManifest.kt    ★ update.json 的字段契约
+│       ├── UpdateChecker.kt     拉取 + 解析
+│       ├── UpdateRules.kt       纯函数版本判定（可单测）
+│       ├── ApkDownloader.kt     下载 + SHA-256 校验
+│       ├── ApkInstaller.kt      FileProvider + 未知来源授权
+│       └── UpdateManager.kt     UI 状态机
+│
+├── feature/
+│   ├── list/                   地震列表（ViewModel + Screen）
+│   ├── detail/                 地震详情
+│   ├── eew/                    紧急地震速报
+│   │   ├── EewService.kt       前台服务，WebSocket 常驻
+│   │   ├── EewNotifier.kt      通知渠道与告警通知
+│   │   ├── EewCenter.kt        服务 ↔ UI 的事件总线
+│   │   └── EewAlertOverlay.kt  全屏告警浮层
+│   └── settings/               设置页（含检查更新入口）
+│
+├── .github/workflows/
+│   ├── ci.yml                  push/PR：单测 + Debug APK
+│   └── release.yml             tag：签名出包 + 发布 + 回写 update.json
+│
+├── scripts/gen_update_json.py  update.json 生成器（CI 与本地共用）
+├── update.json                 ★ App 读取的更新清单（CI 自动回写）
+├── gradle/libs.versions.toml   ★ 所有依赖版本，只有这一处
+├── gradle.properties           ★ 版本号 + GitHub 仓库信息
+└── docs/
+    ├── ARCHITECTURE.md         分层设计、数据流、为什么这么分层
+    ├── API-MAP.md              接口 ↔ 代码 ↔ 字段坑位 对照表
+    ├── RELEASE.md              发版、签名、上架完整流程
+    └── CHANGELOG.md            更新日志（CI 会读它生成 update.json 的 changelog）
+```
+
+---
+
+## 3. 想改东西，该动哪个文件
+
+这张表是本项目的「地图指引」，改代码前先查这里。
+
+| 我想做的事 | 改这里 | 会影响到 |
+|---|---|---|
+| 改依赖版本（Kotlin/Compose/Room…） | `gradle/libs.versions.toml` | 全项目编译；改完跑一次 `./gradlew assembleDebug` |
+| 加一个新的 Wolfx 接口 | `WolfxApi.kt` → `WolfxDtosParser.kt` → `WolfxRemoteDataSource.kt` | 三处都要加，否则拿不到数据；同步更新 `docs/API-MAP.md` |
+| 接口字段变了 / 解析报错 | `WolfxDtosParser.kt` + `model/Models.kt` | `WolfxDtosParserTest.kt` 会红，按新结构改样例 |
+| 改震度配色 | `core/designsystem/Theme.kt` 的 `IntensityTierColors` | 全 App 震度色（列表徽标、详情、全屏告警） |
+| 改震度阈值判定逻辑 | `core/common/SeismicIntensity.kt` 的 `tierOf()` | 通知阈值、配色档位、排序；务必同步改单测 |
+| 改时区/时间解析 | `core/common/TimeFormats.kt` | 列表时间、详情时间、通知时间 |
+| 改列表页 UI | `feature/list/EarthquakeListScreen.kt` | 只影响列表，不动数据 |
+| 改详情页字段 | `feature/detail/EarthquakeDetailScreen.kt` 的 `DetailContent` | 只影响详情页 |
+| 改数据库表结构 | `core/database/QuakeDatabase.kt` | **必须 version+1 并写迁移**，否则老用户升级闪退 |
+| 加一个用户设置项 | `core/database/UserPreferences.kt`（Keys + UserSettings + setter）→ `feature/settings/SettingsScreen.kt` | 两处都要改，否则设置存了但不显示 |
+| 改更新判定规则（强制更新等） | `core/update/UpdateRules.kt` | 应用内更新行为；`UpdateRulesTest.kt` 要同步 |
+| 改 update.json 字段 | `core/update/UpdateManifest.kt` + `scripts/gen_update_json.py` + `update.json` | **三处必须同步**，漏一处 App 就解析不到 |
+| 改 App 名称/图标 | `app/src/main/res/values/strings.xml`、`res/mipmap-*` | 桌面显示名与图标；图标建议同时替换 `store/play-icon-512.png` |
+| 改发版流程 | `.github/workflows/release.yml` | 发布产物与 update.json 回写 |
+| 改最低支持 Android 版本 | 各模块 `build.gradle.kts` 的 `minSdk` | **必须全部模块一起改**，否则合并清单报错 |
+
+---
+
+## 4. 本地跑起来
+
+### 环境要求
+
+| 项 | 版本 |
+|---|---|
+| JDK | 17（必须，AGP 8.x 不支持 8/11） |
+| Android Studio | Ladybug 2024.2.1 或更新 |
+| Android SDK | compileSdk 35，minSdk 26（Android 8.0） |
+| Gradle | 用仓库自带的 `./gradlew`，不要用系统 Gradle |
+
+### 仓库地址（已配置）
+
+owner 已设为 `POTATO-creater`，应用内更新会从该仓库的 `update.json` 拉取。
+如果你 fork 到自己账号下，需要改这两处：
+
+1. `gradle.properties` 的 `quakemonitor.github.owner` —— 决定 App 去哪里查更新
+2. `update.json` 的 `apkUrl` / `releaseNotesUrl`
+
+```properties
+# gradle.properties
+quakemonitor.github.owner=你的GitHub用户名
+quakemonitor.github.repo=QuakeSense
+quakemonitor.github.branch=main
+```
+
+### 编译运行
+
+```bash
+git clone https://github.com/POTATO-creater/QuakeSense.git
+cd QuakeSense
+
+./gradlew testDebugUnitTest    # 跑单测（不需要设备）
+./gradlew assembleDebug        # 出 debug APK
+./gradlew installDebug         # 连真机/模拟器直接装
+```
+
+产物路径：`app/build/outputs/apk/debug/app-debug.apk`
+
+### 没有 Android Studio 也能验证
+
+```bash
+# 只检查能不能编译（比 assembleDebug 快）
+./gradlew :core:network:compileDebugKotlin
+./gradlew :core:update:testDebugUnitTest
+```
+
+---
+
+## 5. 发版（一句话版）
+
+```bash
+# 1. 改版本号
+#    gradle.properties: app.version.code=2 / app.version.name=0.0.2
+# 2. 写更新日志
+#    docs/CHANGELOG.md 加一节 "## [0.0.2]"
+# 3. 提交并打 tag
+git commit -am "release: v0.0.2"
+git tag v0.0.2
+git push origin main --tags
+```
+
+push 之后 GitHub Actions 会自动：
+签名出包 → 创建 Release → 生成 `update.json` → 回写 main 分支。
+已安装 v0.0.1 的手机会在下次启动时收到更新提示。
+
+完整流程（含签名密钥配置、Google Play 上架清单）见 [docs/RELEASE.md](docs/RELEASE.md)。
+
+---
+
+## 6. 架构一句话
+
+```
+UI (Compose)  →  ViewModel  →  Repository  →  RemoteDataSource (Retrofit/WebSocket)
+                                    ↘         LocalDataSource (Room / DataStore)
+```
+
+依赖方向永远单向：`feature` 只依赖 `core`，`core` 之间不允许互相反向依赖。
+feature 之间**不允许**相互依赖 —— 跨页面通信走导航参数或 `EewCenter` 这类显式总线。
+详细理由与扩展方式见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+---
+
+## 7. 已知限制（诚实清单）
+
+1. **构建已验证**：本仓库已在 JDK 17 + Android SDK 35 + Build-Tools 35 下真实执行 `assembleDebug` 并产出 APK，不是"纸面工程"。
+2. **Wolfx 是第三方免费服务**：有连接频率限制，请勿高频轮询；本项目已做 6 小时节流与 WebSocket 复用。
+3. **update.json 有 CDN 缓存**：GitHub raw 约 5 分钟，代码里已加时间戳参数绕过。
+4. **debug 包与 release 包不能互相覆盖安装**：debug 的 applicationId 带 `.debug` 后缀，这是刻意设计。
+5. **预警不保证送达**：网络、系统省电策略、通知权限都会影响，不能作为唯一预警手段。
+6. **8.1 / 1GB 适配**：已做设备分级、去重表淘汰与系统内存回收；分支逻辑与验证方法见 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)。真机行为未在本机实测（无模拟器）。
+
+---
+
+## 8. 数据与许可
+
+- 地震数据：[Wolfx Project Open API](https://wolfx.jp/docs/open-api)，请遵守其使用条款
+- 原始数据源：中国地震台网（CENC）、日本气象厅（JMA）
+- 本项目代码：仅供学习使用
+
+---
+
+## 9. 视觉资产（全部自绘，无第三方图标库）
+
+| 资产 | 文件 | 生成方式 |
+|---|---|---|
+| 桌面图标（5 档密度） | `app/src/main/res/mipmap-*/ic_launcher*.png` | `scripts/gen_icons.py`，PIL 绘制，超采样抗锯齿 |
+| 自适应图标 | `mipmap-anydpi-v26/`、`mipmap-anydpi-v33/` | XML；v33 版本额外带 `monochrome` 层，支持 Android 13 主题图标 |
+| 通知栏小图标 | `feature/eew/src/main/res/drawable/ic_stat_eew.xml` | 矢量，纯白剪影（状态栏只认剪影） |
+| 应用内图标（17 个） | `core/designsystem/.../QuakeIcons.kt` | 手写 `ImageVector`，24×24 画布、1.9dp 描边 |
+| 空态/错误插画 | `core/designsystem/.../Illustrations.kt` | Compose `Canvas` 现场绘制，跟随主题变色 |
+| 商店图标 + 特色图 | `store/play-icon-512.png`、`store/feature-graphic-1024x500.png` | `scripts/gen_store_assets.py` |
+
+**为什么不用 `material-icons-extended`**：那个包会把几千个图标打进 APK（4MB+，R8 也裁不干净），
+而且凑不出"地震监测"该有的视觉语言（波形、震中靶心、震源深度）。
+
+**图标是同一个坐标系画出来的**：启动图标的波形、顶栏 Logo、商店特色图上的折线，
+用的是同一组归一化坐标，所以三处看起来是同一个东西，而不是三个相似的东西。
+
+**改图标的顺序**：改 `QuakeIcons.kt` 里的 path → 跑 `scripts/gen_icons.py` 重出 PNG →
+`scripts/gen_store_assets.py` 重出商店图。三处必须一起改，否则品牌会走形。
+

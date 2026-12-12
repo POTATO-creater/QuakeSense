@@ -1,0 +1,56 @@
+package com.zhenzhi.quakesense
+
+import android.app.Application
+import android.content.ComponentCallbacks2
+import com.zhenzhi.quakesense.core.common.AppLog
+import kotlinx.coroutines.launch
+
+/**
+ * Application 入口。
+ * 只做两件事：初始化日志开关、创建依赖容器。其余初始化都放懒加载。
+ *
+ * 低内存适配：覆写 [onTrimMemory] / [onLowMemory]，在系统发出内存紧张信号时
+ * 主动删掉过期缓存。这对 1GB 内存的机型很关键 —— 系统杀进程回收的是整个 App，
+ * 而我们自己清理掉可回收的数据，能降低被杀的概率，保住前台预警服务。
+ */
+class QuakeApp : Application() {
+
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        AppLog.verbose = BuildConfig.DEBUG
+        container = AppContainer(this)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // 只在这些等级才动手：
+        //  - RUNNING_CRITICAL / COMPLETE：系统已经很吃紧，立刻清
+        //  - UI_HIDDEN：界面退到后台，顺便清（不影响前台体验）
+        @Suppress("DEPRECATION")
+        val shouldTrim = level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+            @Suppress("DEPRECATION") level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE
+        if (shouldTrim) trimCache("onTrimMemory($level)")
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        trimCache("onLowMemory")
+    }
+
+    /** 异步清理过期缓存；容器尚未初始化时静默跳过，避免启动早期崩溃 */
+    private fun trimCache(reason: String) {
+        if (!::container.isInitialized) return
+        container.applicationScope.launch {
+            runCatching {
+                container.repository.trimCache()
+                AppLog.i("缓存已回收（触发：$reason）")
+            }.onFailure { t ->
+                AppLog.w("缓存回收失败：${t.message}")
+            }
+        }
+    }
+}

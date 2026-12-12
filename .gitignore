@@ -1,0 +1,24 @@
+*.iml
+**/.gradle/
+/local.properties
+/.idea
+.DS_Store
+**/build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# 签名与密钥 —— 绝对不要提交
+*.jks
+*.keystore
+keystore.properties
+/keystore/
+
+# 构建产物
+*.apk
+*.aab
+/outputs/
+
+# Kotlin 编译器错误日志（本地调试产生）
+.kotlin/
