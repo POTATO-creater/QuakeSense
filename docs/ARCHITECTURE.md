@@ -213,7 +213,8 @@ data class SeismicIntensity(
 设计要点：
 
 - **两级更新源**（[UpdateUrls.resolveManifestUrl]）：用户在设置页填的地址优先，没填用编译期
-  `BuildConfig.UPDATE_JSON_URL`。换清单地址（raw 被墙时切自建镜像）不用重新打包。
+  `BuildConfig.UPDATE_JSON_URL`（默认 GitHub Pages：`https://<owner>.github.io/<repo>/update.json`）。
+  换清单地址（Pages 连不上时切自建镜像）不用重新打包。
 - **下载加速前缀**（[UpdateUrls.applyProxy]）：设置页可填 `https://gh-proxy.com/` 之类前缀，
   下载 APK 时才拼到官方直链前；清单里的 `apkUrl` 始终是官方直链，所以换代理不影响清单。
   前缀为空即直连，非法协议（file/javascript）被忽略。
@@ -224,7 +225,10 @@ data class SeismicIntensity(
 - **下载到 filesDir** 而非 cacheDir：1GB 低端机存储吃紧时系统会清 cache，filesDir 不会被回收，
   避免"下完还没装就被清掉"。FileProvider 的 `file_paths.xml` 已同步声明该目录。
 - **状态机在 core 层**，UI 只消费 `StateFlow`；跳过版本记忆存 DataStore，避免反复弹框。
-- **版本递增卡点在 CI**：`release.yml` 会比对 main 分支现有 `update.json` 的 versionCode，
+- **清单托管在 GitHub Pages**：`docs/update.json` 随 main 分支由 Pages 发布成
+  `https://<owner>.github.io/<repo>/update.json`，比 raw 地址短、像正式接口；首次需在仓库
+  Settings → Pages 把 Source 设为 `main` / `docs`。回写清单后 Pages 自动重新部署（有几十秒到几分钟延迟）。
+- **版本递增卡点在 CI**：`release.yml` 会比对 main 分支现有 `docs/update.json` 的 versionCode，
   新值必须严格更大才发版。这条杜绝了「版本倒挂」——线上清单版本 ≥ 手机版本时，
   检查更新永远显示"已是最新"，是最难排查的更新失效原因。
 - **aapt2 交叉校验**：`gen_update_json.py` 从 APK 读出真实版本号与 gradle 参数比对，

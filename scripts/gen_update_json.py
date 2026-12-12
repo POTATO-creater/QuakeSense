@@ -11,7 +11,7 @@
         --apk app/build/outputs/apk/release/app-release.apk \
         --apk-url https://github.com/owner/repo/releases/download/v0.0.2/QuakeSense-0.0.2.apk \
         --prev-tag v0.0.1 \
-        --output update.json
+        --output docs/update.json
 
 设计要点（重构后）：
   1. 版本号以 APK 为准：用 aapt2 从 APK 读出 versionCode/versionName，

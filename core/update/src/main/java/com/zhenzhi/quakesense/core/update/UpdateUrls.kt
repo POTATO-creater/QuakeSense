@@ -5,7 +5,7 @@ package com.zhenzhi.quakesense.core.update
  *
  * 负责两件事：
  *  1. 两级更新源：用户在设置里填的地址优先，没填就用编译期注入的 BuildConfig 地址。
- *     这样换清单地址不用重新打包，raw.githubusercontent.com 连不上时也能手动救回来。
+ *     这样换清单地址不用重新打包，Pages 地址连不上时也能手动救回来。
  *  2. 下载加速代理：把 GitHub Release 直链前面拼上 gh-proxy 之类的镜像前缀。
  *     前缀为空就直连，前缀非法（不是 http/https）就忽略，防止被诱导到 file:// 之类的协议。
  */

@@ -75,11 +75,11 @@ jobs:
           set -euo pipefail
           NEW_CODE="${{ steps.version.outputs.version_code }}"
 
-          # 读取 main 分支当前的 update.json（可能不存在，比如首次发布）
-          OLD_CODE=$(git show origin/main:update.json 2>/dev/null \
+          # 读取 main 分支当前的 docs/update.json（可能不存在，比如首次发布）
+          OLD_CODE=$(git show origin/main:docs/update.json 2>/dev/null \
             | python3 -c "import sys,json; print(json.load(sys.stdin).get('versionCode',0))" 2>/dev/null || echo "0")
 
-          echo "线上 update.json versionCode=$OLD_CODE，本次提交 versionCode=$NEW_CODE"
+          echo "线上 docs/update.json versionCode=$OLD_CODE，本次提交 versionCode=$NEW_CODE"
           if [ "$NEW_CODE" -le "$OLD_CODE" ]; then
             echo "::error::versionCode 必须严格递增：新值 $NEW_CODE 未大于线上值 $OLD_CODE，拒绝发版"
             exit 1
@@ -154,12 +154,12 @@ jobs:
             --changelog docs/CHANGELOG.md \
             --prev-tag "${{ steps.prev.outputs.prev_tag }}" \
             --channel beta \
-            --output update.json
+            --output docs/update.json
 
           # 让 releaseNotesUrl 指向真实 Release 页面
           python3 - <<'PY'
           import json, os
-          path = "update.json"
+          path = "docs/update.json"
           data = json.load(open(path, encoding="utf-8"))
           data["releaseNotesUrl"] = (
               f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
@@ -169,8 +169,8 @@ jobs:
           open(path, "a", encoding="utf-8").write("\n")
           PY
 
-          cp update.json dist/update.json
-          cat update.json
+          cp docs/update.json dist/update.json
+          cat docs/update.json
 
       - name: 发布 GitHub Release
         env:
@@ -193,20 +193,20 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # 生成脚本改过工作区里的 update.json，切分支前先丢弃它（内容已复制到 dist/）
-          git checkout -- update.json
+          # 生成脚本改过工作区里的 docs/update.json，切分支前先丢弃它（内容已复制到 dist/）
+          git checkout -- docs/update.json
 
           git fetch origin main
           git checkout main
           git pull --ff-only origin main
 
-          cp dist/update.json update.json
-          git add update.json
+          cp dist/update.json docs/update.json
+          git add docs/update.json
 
           if git diff --cached --quiet; then
-            echo "update.json 无变化，跳过提交"
+            echo "docs/update.json 无变化，跳过提交"
           else
-            git commit -m "chore(release): update.json → v${VERSION_NAME}"
+            git commit -m "chore(release): update.json → v${VERSION_NAME}（Pages）"
             git push origin main
-            echo "✅ update.json 已回写 main"
+            echo "✅ docs/update.json 已回写 main，Pages 将自动重新部署"
           fi

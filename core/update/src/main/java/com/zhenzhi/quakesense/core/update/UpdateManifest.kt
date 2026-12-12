@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
  * update.json 的结构 —— 这是 App 与 CI 之间的「更新契约」。
  *
  * 文件放在仓库根目录，由 GitHub Actions 在打 tag 时自动生成并提交（见 .github/workflows/release.yml）。
- * App 通过 raw.githubusercontent.com 读取它。
+ * App 默认通过 GitHub Pages（https://<owner>.github.io/<repo>/update.json）读取它，
+ * 也支持用户在设置页自定义地址。
  *
  * ⚠️ 改动本类字段 = 改动契约，必须同步：
  *   1. scripts/gen_update_json.py（CI 生成脚本）

@@ -120,13 +120,13 @@ Actions → Release 工作流，会依次执行：
 ```
 校验 tag 与版本号 → 校验 versionCode 严格递增 → 解析上一个 tag
 → 解码 keystore → 出 APK/AAB → aapt2 读 APK 版本交叉校验
-→ 生成 update.json（更新说明取两次 tag 间的 git 提交）
-→ 创建 Release → 回写 update.json 到 main
+→ 生成 docs/update.json（更新说明取两次 tag 间的 git 提交）
+→ 创建 Release → 回写 docs/update.json 到 main → Pages 自动重新部署
 ```
 
 三个自动卡点（防止"检查更新失效"类事故）：
 
-1. **versionCode 严格递增**：新值必须大于 main 分支现有 `update.json` 的值，否则直接失败。
+1. **versionCode 严格递增**：新值必须大于 main 分支现有 `docs/update.json` 的值，否则直接失败。
    这是为了避免版本倒挂——线上清单版本不比手机里的高，用户就永远看到"已是最新"。
 2. **aapt2 交叉校验**：从 APK 读出的 `versionCode` 必须与 `gradle.properties` 一致，
    防止 tag 与打出来的包对不上。
@@ -135,7 +135,7 @@ Actions → Release 工作流，会依次执行：
 
 完成后：
 - Release 页面出现 `QuakeSense-0.0.2.apk`、`.aab`、`update.json`
-- `main` 分支的 `update.json` 已指向新版本
+- `main` 分支的 `docs/update.json` 已指向新版本，Pages 几分钟内重新部署
 - 已装 0.0.1 的手机会在下次启动时收到更新提示
 
 ---
@@ -156,7 +156,7 @@ Actions → Release 工作流，会依次执行：
 | `forceUpdate` | bool | true → 弹窗不可关闭 | 紧急撤回版本时用 |
 | `releaseNotesUrl` | string | Release 页面 | CI 自动填 |
 
-**紧急撤回某版本**：手动改 `main` 分支的 `update.json`，把 `minSupportedVersionCode` 设成要作废的版本号 +1，
+**紧急撤回某版本**：手动改 `main` 分支的 `docs/update.json`，把 `minSupportedVersionCode` 设成要作废的版本号 +1，
 App 下次检查就会强制用户升级。
 
 ### 3.1 用户端如何改更新源（无需重装 App）
@@ -165,7 +165,7 @@ App 下次检查就会强制用户升级。
 
 | 输入项 | 作用 | 留空时 |
 |---|---|---|
-| 更新清单地址（update.json） | 改用自建/镜像清单，例如 Gitee 镜像 | 用编译期内置的 `https://raw.githubusercontent.com/...` |
+| 更新清单地址（update.json） | 改用自建/镜像清单，例如 Gitee 镜像 | 用编译期内置的 `https://<owner>.github.io/<repo>/update.json`（GitHub Pages） |
 | 下载加速代理前缀 | APK 下载走 gh-proxy 之类镜像，如 `https://gh-proxy.com/` | 直连 GitHub 官方直链 |
 
 两者都存 DataStore，点「保存更新源」生效，「恢复默认」清空。
@@ -242,7 +242,7 @@ Google Play 每年提高最低 targetSdk 要求。本项目 `targetSdk = 35`，
 |---|---|
 | 新版本有严重 bug | 1. 改 `update.json` 的 `minSupportedVersionCode` 为坏版本 code+1（强制降级到修复版）<br>2. 快速发一个修复版 |
 | Release 资产传错了 | 删掉该 Release 与 tag，重打 tag（注意 versionCode 要再 +1） |
-| update.json 写错了 | 直接改 main 分支的 `update.json` 并提交，5 分钟内生效（CDN 缓存） |
+| update.json 写错了 | 直接改 main 分支的 `docs/update.json` 并提交，等 Pages 重新部署（几分钟） |
 | 想让所有人暂停更新 | 把 `update.json` 的 `versionCode` 改回旧值 |
 
 ---
@@ -256,4 +256,4 @@ Google Play 每年提高最低 targetSdk 要求。本项目 `targetSdk = 35`，
 | `未找到 release APK` | 构建失败但被忽略 | 看上一个 step 的日志；常见是 lint error 或 KSP 失败 |
 | `Resource not accessible by integration` | 缺 `contents: write` 权限 | 检查 workflow 的 `permissions` |
 | 回写 main 失败 | 分支保护规则禁止 bot 推送 | 在分支保护里允许 `github-actions[bot]`，或改成开 PR |
-| `update.json` 提交了但 App 没感知 | CDN 缓存 | 等 5 分钟；App 已带时间戳参数，正常情况下 1 分钟内生效 |
+| `update.json` 提交了但 App 没感知 | Pages 重新部署 + CDN 缓存 | 等几分钟（首次部署更久）；App 已带时间戳参数，部署完成后 1 分钟内生效 |

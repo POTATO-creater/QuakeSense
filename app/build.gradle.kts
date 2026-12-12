@@ -18,13 +18,14 @@ val appVersionName = providers.gradleProperty("app.version.name")
     .getOrElse("0.0.1")
 
 // ============================================================================
-// update.json 地址 —— 来自 gradle.properties 的 owner/repo
+// update.json 地址 —— GitHub Pages 托管，来自 gradle.properties 的 owner/repo
+// 清单放在 main 分支的 docs/ 目录，Pages 地址形如：
+//   https://<owner>.github.io/<repo>/update.json
 // ============================================================================
 val ghOwner = providers.gradleProperty("quakemonitor.github.owner").getOrElse("YOUR_GITHUB_USER")
 val ghRepo = providers.gradleProperty("quakemonitor.github.repo").getOrElse("QuakeSense")
-val ghBranch = providers.gradleProperty("quakemonitor.github.branch").getOrElse("main")
 val ghRepoSlug = "$ghOwner/$ghRepo"
-val updateJsonUrl = "https://raw.githubusercontent.com/$ghRepoSlug/$ghBranch/update.json"
+val updateJsonUrl = "https://${ghOwner}.github.io/$ghRepo/update.json"
 
 // ============================================================================
 // 签名配置：优先读环境变量（CI），其次读 keystore.properties（本地），都没有就用 debug 签名

@@ -90,10 +90,10 @@ QuakeSense/
 │   └── release.yml             tag：签名出包 + 发布 + 回写 update.json
 │
 ├── scripts/gen_update_json.py  update.json 生成器：aapt2 读版本 + git 提交生成说明
-├── update.json                 ★ App 读取的更新清单（CI 自动回写）
 ├── gradle/libs.versions.toml   ★ 所有依赖版本，只有这一处
 ├── gradle.properties           ★ 版本号 + GitHub 仓库信息
 └── docs/
+    ├── update.json             ★ App 读取的更新清单（CI 自动回写，GitHub Pages 托管）
     ├── ARCHITECTURE.md         分层设计、数据流、为什么这么分层
     ├── API-MAP.md              接口 ↔ 代码 ↔ 字段坑位 对照表
     ├── RELEASE.md              发版、签名、上架完整流程
@@ -121,7 +121,7 @@ QuakeSense/
 | 改更新判定规则（强制更新等） | `core/update/UpdateRules.kt` | 应用内更新行为；`UpdateRulesTest.kt` 要同步 |
 | 改更新源/代理逻辑 | `core/update/UpdateUrls.kt` + `core/update/UpdateManager.kt` + 设置页更新源区 | `UpdateUrlsTest.kt` 要同步 |
 | 改下载校验逻辑 | `core/update/ApkVerifier.kt` + `ApkDownloader.kt` | `ApkVerifierTest.kt` 要同步 |
-| 改 update.json 字段 | `core/update/UpdateManifest.kt` + `scripts/gen_update_json.py` + `update.json` | **三处必须同步**，漏一处 App 就解析不到 |
+| 改 update.json 字段 | `core/update/UpdateManifest.kt` + `scripts/gen_update_json.py` + `docs/update.json` | **三处必须同步**，漏一处 App 就解析不到 |
 | 改 App 名称/图标 | `app/src/main/res/values/strings.xml`、`res/mipmap-*` | 桌面显示名与图标；图标建议同时替换 `store/play-icon-512.png` |
 | 改发版流程 | `.github/workflows/release.yml` | 发布产物与 update.json 回写 |
 | 改最低支持 Android 版本 | 各模块 `build.gradle.kts` 的 `minSdk` | **必须全部模块一起改**，否则合并清单报错 |
@@ -141,17 +141,18 @@ QuakeSense/
 
 ### 仓库地址（已配置）
 
-owner 已设为 `POTATO-creater`，应用内更新会从该仓库的 `update.json` 拉取。
-如果你 fork 到自己账号下，需要改这两处：
+owner 已设为 `POTATO-creater`，应用内更新会从 GitHub Pages
+`https://POTATO-creater.github.io/QuakeSense/update.json` 拉取（清单在 main 的 `docs/` 目录）。
+如果你 fork 到自己账号下，需要改这三处：
 
-1. `gradle.properties` 的 `quakemonitor.github.owner` —— 决定 App 去哪里查更新
-2. `update.json` 的 `apkUrl` / `releaseNotesUrl`
+1. `gradle.properties` 的 `quakemonitor.github.owner` —— 决定 App 去哪个 Pages 查更新
+2. 仓库 Settings → Pages，Source 设为 `main` / `docs`（首次启用，fork 后需重新开）
+3. `docs/update.json` 的 `apkUrl` / `releaseNotesUrl`
 
 ```properties
 # gradle.properties
 quakemonitor.github.owner=你的GitHub用户名
 quakemonitor.github.repo=QuakeSense
-quakemonitor.github.branch=main
 ```
 
 ### 编译运行
@@ -191,7 +192,7 @@ git push origin main --tags
 ```
 
 push 之后 GitHub Actions 会自动：
-签名出包 → 创建 Release → 生成 `update.json` → 回写 main 分支。
+签名出包 → 创建 Release → 生成 `docs/update.json` → 回写 main 分支 → Pages 自动重新部署。
 已安装 v0.0.1 的手机会在下次启动时收到更新提示。
 
 完整流程（含签名密钥配置、Google Play 上架清单）见 [docs/RELEASE.md](docs/RELEASE.md)。
@@ -215,7 +216,7 @@ feature 之间**不允许**相互依赖 —— 跨页面通信走导航参数或
 
 1. **构建已验证**：本仓库已在 JDK 17 + Android SDK 35 + Build-Tools 35 下真实执行 `assembleDebug` 并产出 APK，不是"纸面工程"。
 2. **Wolfx 是第三方免费服务**：有连接频率限制，请勿高频轮询；本项目已做 6 小时节流与 WebSocket 复用。
-3. **update.json 有 CDN 缓存**：GitHub raw 约 5 分钟，代码里已加时间戳参数绕过。
+3. **update.json 有 CDN 缓存**：GitHub Pages 约几分钟（首次部署更久），代码里已加时间戳参数绕过。
 4. **debug 包与 release 包不能互相覆盖安装**：debug 的 applicationId 带 `.debug` 后缀，这是刻意设计。
 5. **预警不保证送达**：网络、系统省电策略、通知权限都会影响，不能作为唯一预警手段。
 6. **8.1 / 1GB 适配**：已做设备分级、去重表淘汰与系统内存回收；分支逻辑与验证方法见 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)。真机行为未在本机实测（无模拟器）。

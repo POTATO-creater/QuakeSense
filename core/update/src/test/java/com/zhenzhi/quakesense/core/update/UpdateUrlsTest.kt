@@ -5,7 +5,7 @@ import org.junit.Test
 
 class UpdateUrlsTest {
 
-    private val builtIn = "https://raw.githubusercontent.com/o/r/main/update.json"
+    private val builtIn = "https://o.github.io/r/update.json"
 
     @Test
     fun `用户填了合法地址就用用户的`() {

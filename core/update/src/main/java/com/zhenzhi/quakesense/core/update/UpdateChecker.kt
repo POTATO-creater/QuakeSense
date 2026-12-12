@@ -34,8 +34,9 @@ sealed interface UpdateCheckResult {
  *
  * 为什么不走 GitHub API？
  *  - GitHub REST API 匿名访问有 60 次/小时的限流，用户一多就被打挂
- *  - raw.githubusercontent.com 是纯静态文件 + CDN，不限流、更快
- * 代价是 raw 有约 5 分钟 CDN 缓存，所以请求时带 no-cache 并加时间戳参数。
+ *  - GitHub Pages（<owner>.github.io）是纯静态托管 + CDN，不限流、更快
+ * 默认清单地址为 GitHub Pages；用户在设置页填了自定义地址则优先用自定义的。
+ * 代价是 CDN 有约 5 分钟缓存，所以请求时带 no-cache 并加时间戳参数。
  */
 class UpdateChecker(
     private val client: OkHttpClient,
