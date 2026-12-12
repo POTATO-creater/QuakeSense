@@ -1,5 +1,7 @@
 # 震知 QuakeSense（v0.0.1 内测版）
 
+[![CI](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml/badge.svg)](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml)
+
 > 应用名：**震知**　包名：`com.zhenzhi.quakesense`
 
 一个 Android 端的地震信息与紧急地震速报应用。数据来自 [Wolfx Open API](https://wolfx.jp/docs/open-api)，
