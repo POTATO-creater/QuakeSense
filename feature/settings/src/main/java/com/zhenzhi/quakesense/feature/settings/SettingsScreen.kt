@@ -27,10 +27,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +78,8 @@ fun SettingsRoute(
         onSkipUpdate = viewModel::skipUpdate,
         onDismissUpdate = viewModel::dismissUpdate,
         onOpenInstallPermission = viewModel::openInstallPermission,
+        onCustomUpdateUrlChange = viewModel::setCustomUpdateUrl,
+        onUpdateProxyPrefixChange = viewModel::setUpdateProxyPrefix,
         modifier = modifier,
     )
 }
@@ -95,6 +101,8 @@ fun SettingsScreen(
     onSkipUpdate: () -> Unit,
     onDismissUpdate: () -> Unit,
     onOpenInstallPermission: () -> Unit,
+    onCustomUpdateUrlChange: (String) -> Unit,
+    onUpdateProxyPrefixChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -208,11 +216,15 @@ fun SettingsScreen(
             UpdateSection(
                 currentVersionName = currentVersionName,
                 state = updateState,
+                customUpdateUrl = settings.customUpdateUrl,
+                updateProxyPrefix = settings.updateProxyPrefix,
                 onCheck = onCheckUpdate,
                 onDownload = onDownloadUpdate,
                 onSkip = onSkipUpdate,
                 onDismiss = onDismissUpdate,
                 onOpenPermission = onOpenInstallPermission,
+                onCustomUpdateUrlChange = onCustomUpdateUrlChange,
+                onUpdateProxyPrefixChange = onUpdateProxyPrefixChange,
             )
 
             Spacer(Modifier.height(12.dp))
@@ -242,12 +254,24 @@ fun SettingsScreen(
 private fun UpdateSection(
     currentVersionName: String,
     state: UpdateUiState,
+    customUpdateUrl: String,
+    updateProxyPrefix: String,
     onCheck: () -> Unit,
     onDownload: () -> Unit,
     onSkip: () -> Unit,
     onDismiss: () -> Unit,
     onOpenPermission: () -> Unit,
+    onCustomUpdateUrlChange: (String) -> Unit,
+    onUpdateProxyPrefixChange: (String) -> Unit,
 ) {
+    // 输入框用本地 state 承接，失焦/点保存时才写入 DataStore，避免每敲一个字就写盘
+    var urlDraft by remember(customUpdateUrl) {
+        mutableStateOf(customUpdateUrl)
+    }
+    var proxyDraft by remember(updateProxyPrefix) {
+        mutableStateOf(updateProxyPrefix)
+    }
+
     SectionCard(title = "版本更新", icon = QuakeIcons.Download) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -371,8 +395,67 @@ private fun UpdateSection(
 
             else -> Unit
         }
+
+            // ---------------- 更新源配置 ----------------
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "更新源设置",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "默认从 GitHub 读取更新清单。若无法连接，可改用镜像地址；留空即恢复默认。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = urlDraft,
+                onValueChange = { urlDraft = it },
+                label = { Text("更新清单地址（update.json）") },
+                placeholder = { Text("留空使用内置 GitHub 地址") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = proxyDraft,
+                onValueChange = { proxyDraft = it },
+                label = { Text("下载加速代理前缀") },
+                placeholder = { Text("如 https://gh-proxy.com/") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "代理前缀会拼在 APK 下载地址前，用于国内加速；留空则直连 GitHub。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(
+                    text = "保存更新源",
+                    onClick = {
+                        onCustomUpdateUrlChange(urlDraft)
+                        onUpdateProxyPrefixChange(proxyDraft)
+                    },
+                )
+                TextButton(onClick = {
+                    urlDraft = ""
+                    proxyDraft = ""
+                    onCustomUpdateUrlChange("")
+                    onUpdateProxyPrefixChange("")
+                }) {
+                    Text("恢复默认")
+                }
+            }
+        }
     }
-}
 
 @Composable
 private fun SwitchRow(

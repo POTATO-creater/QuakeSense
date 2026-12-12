@@ -31,7 +31,22 @@ data class UserSettings(
     /** 用户点了「跳过此版本」的 versionCode，为 0 表示没跳过任何版本 */
     val skippedUpdateVersionCode: Int = 0,
     val lastUpdateCheckAt: Long = 0L,
+    /**
+     * 用户自定义的 update.json 地址。留空表示用编译期内置的 [DEFAULT_UPDATE_URL]。
+     * 好处：换清单地址（如 raw 被墙时切自建镜像）不用重新编译 APK。
+     */
+    val customUpdateUrl: String = "",
+    /**
+     * GitHub Release 下载加速代理前缀，例如 "https://gh-proxy.com/"。
+     * 留空表示直连 GitHub。只在下载 APK 时拼到 apkUrl 前面，不影响清单读取。
+     */
+    val updateProxyPrefix: String = "",
 ) {
+    companion object {
+        /** 内置兜底更新源，仅在用户未自定义且 BuildConfig 也未注入时使用 */
+        const val DEFAULT_UPDATE_URL = ""
+    }
+
     val sourceLabels: String
         get() = sources.sortedBy { it.ordinal }.joinToString("、") { it.displayName }
 }
@@ -52,6 +67,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SKIPPED_UPDATE_VERSION_CODE = intPreferencesKey("skipped_update_version_code")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
+        val CUSTOM_UPDATE_URL = stringPreferencesKey("custom_update_url")
+        val UPDATE_PROXY_PREFIX = stringPreferencesKey("update_proxy_prefix")
     }
 
     val settings: Flow<UserSettings> = dataStore.data
@@ -81,6 +98,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
                 .getOrDefault(ThemeMode.SYSTEM),
             skippedUpdateVersionCode = this[Keys.SKIPPED_UPDATE_VERSION_CODE] ?: 0,
             lastUpdateCheckAt = this[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
+            customUpdateUrl = this[Keys.CUSTOM_UPDATE_URL] ?: "",
+            updateProxyPrefix = this[Keys.UPDATE_PROXY_PREFIX] ?: "",
         )
     }
 
@@ -103,6 +122,14 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setLastUpdateCheckAt(timestamp: Long) =
         edit { it[Keys.LAST_UPDATE_CHECK_AT] = timestamp }
+
+    /** 用户自定义的更新清单地址；传空串即恢复使用编译期内置地址 */
+    suspend fun setCustomUpdateUrl(url: String) =
+        edit { it[Keys.CUSTOM_UPDATE_URL] = url.trim() }
+
+    /** 下载加速代理前缀，如 https://gh-proxy.com/ ；传空串即直连 GitHub */
+    suspend fun setUpdateProxyPrefix(prefix: String) =
+        edit { it[Keys.UPDATE_PROXY_PREFIX] = prefix.trim() }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         dataStore.edit { prefs -> block(prefs) }

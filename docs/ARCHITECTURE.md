@@ -174,32 +174,61 @@ data class SeismicIntensity(
 
 ## 7. 应用内更新链路
 
+**总体思路：没有后端服务器，靠「静态 JSON 清单 + GitHub Release 直链」实现更新。**
+清单几十 KB，安装包十几 MB —— 查更新只读清单，确认有新版才下载安装包，省流量。
+
 ```
-启动 / 手动点检查
-   │
-   ▼
-UpdateChecker ── GET raw.githubusercontent.com/.../update.json（带时间戳防缓存）
-   │
-   ▼
-UpdateRules.evaluate(manifest, currentVersionCode)   ← 纯函数，可单测
-   │
-   ├─ versionCode 更高 → Available(mandatory?)
-   ├─ 相同或更低      → UpToDate
-   └─ 数据不完整      → Failed
-   │
-   ▼
-UpdateManager（StateFlow 状态机）
-   │
-   ├─ Downloading  → ApkDownloader（写 cacheDir/update/，校验 SHA-256）
-   ├─ ReadyToInstall → ApkInstaller（FileProvider + ACTION_VIEW）
-   └─ NeedsInstallPermission → 引导去系统设置授权
+                    ┌────────────── 发布侧（tag 触发 CI）──────────────┐
+  git push v0.0.2 ──► 单测/lint ──► 校验 versionCode 严格递增（防倒挂）
+                     ──► aapt2 读 APK 版本 + 签名出包 ──► 创建 Release
+                     ──► gen_update_json.py 写清单 ──► 回写 main（Pages 自动部署）
+                    └───────────────────────────────────────────────────┘
+
+                    ┌────────────── 客户端 ────────────────────────────┐
+  启动 / 手动点检查
+      │
+      ▼
+  UpdateUrls.resolveManifestUrl(用户自定义, BuildConfig 内置)   ← 两级更新源
+      │
+      ▼
+  UpdateChecker ── GET update.json（no-cache + 时间戳）
+      │
+      ▼
+  UpdateRules.evaluate(manifest, currentVersionCode)   ← 纯函数，可单测
+      ├─ versionCode 更高 → Available(mandatory?)
+      ├─ 相同或更低      → UpToDate
+      └─ 数据不完整      → Failed
+      │
+      ▼
+  UpdateManager（StateFlow 状态机）
+      ├─ Downloading  → ApkDownloader
+      │     ├─ UpdateUrls.applyProxy(apkUrl, 用户填的代理前缀)  ← 可选国内加速
+      │     ├─ 下载循环每批 ensureActive()                     ← 响应协程取消
+      │     └─ ApkVerifier：大小快筛 + SHA-256 双重校验
+      ├─ ReadyToInstall → ApkInstaller（FileProvider + ACTION_VIEW）
+      └─ NeedsInstallPermission → 引导去系统设置授权
+      └───────────────────────────────────────────────────────┘
 ```
 
 设计要点：
 
-- **状态机在 core 层**，UI 只消费 `StateFlow`。以后要做"下载完成后静默安装"或"WiFi 才下载"都只改 Manager。
-- **SHA-256 必校验**。GitHub Release 下载会 302 到 `objects.githubusercontent.com`，中途断掉会得到半截文件，装上去报"解析包出错"。
-- **跳过版本记忆**存在 DataStore，避免每次启动都弹同一个更新框。
+- **两级更新源**（[UpdateUrls.resolveManifestUrl]）：用户在设置页填的地址优先，没填用编译期
+  `BuildConfig.UPDATE_JSON_URL`。换清单地址（raw 被墙时切自建镜像）不用重新打包。
+- **下载加速前缀**（[UpdateUrls.applyProxy]）：设置页可填 `https://gh-proxy.com/` 之类前缀，
+  下载 APK 时才拼到官方直链前；清单里的 `apkUrl` 始终是官方直链，所以换代理不影响清单。
+  前缀为空即直连，非法协议（file/javascript）被忽略。
+- **双重校验**（[ApkVerifier]）：先比对大小（误差 >1% 判失败，挡住"下到 404 网页当 APK"），
+  再校验 SHA-256（挡住大小碰巧相同的损坏/篡改包）。任一不过就删包重下。
+- **协程取消**：OkHttp 的阻塞 `read()` 不响应取消，下载循环每读一批就 `ensureActive()`，
+  用户退后台时不白下、也不留半截文件。
+- **下载到 filesDir** 而非 cacheDir：1GB 低端机存储吃紧时系统会清 cache，filesDir 不会被回收，
+  避免"下完还没装就被清掉"。FileProvider 的 `file_paths.xml` 已同步声明该目录。
+- **状态机在 core 层**，UI 只消费 `StateFlow`；跳过版本记忆存 DataStore，避免反复弹框。
+- **版本递增卡点在 CI**：`release.yml` 会比对 main 分支现有 `update.json` 的 versionCode，
+  新值必须严格更大才发版。这条杜绝了「版本倒挂」——线上清单版本 ≥ 手机版本时，
+  检查更新永远显示"已是最新"，是最难排查的更新失效原因。
+- **aapt2 交叉校验**：`gen_update_json.py` 从 APK 读出真实版本号与 gradle 参数比对，
+  防止打错包；更新说明优先取两次 tag 之间的 git 提交标题，读不到才回退 CHANGELOG.md。
 - update.json 是 App 与 CI 的**契约**，改字段要三处同步（见 README 第 3 节）。
 
 ---
@@ -229,6 +258,9 @@ UpdateManager（StateFlow 状态机）
 | 列表刷新后变空的 | ViewModel 直接把网络结果覆盖了缓存 Flow | 只写库，UI 只读库 |
 | 通知不弹 | Android 13+ 没申请 POST_NOTIFICATIONS | `MainActivity.askNotificationPermissionIfNeeded()` |
 | 更新下载后装不上 | 没授权"安装未知应用" | `ApkInstaller.canInstallPackages()` 返回 false 时引导授权 |
+| 检查更新永远显示"已是最新" | 版本倒挂：线上清单 versionCode ≤ 手机里的 | CI 的"严格递增"卡点会拒绝这类发版；手动改清单时也要保证递增 |
+| 下载到一半进度卡住/下到网页 | CDN 返回 404 或断流 | `ApkVerifier` 大小 + SHA-256 双重校验会删包报错，不会装坏包 |
+| 国内 GitHub 下载慢/失败 | 直连 objects.githubusercontent.com 不通 | 设置页「下载加速代理前缀」填 `https://gh-proxy.com/` |
 | 日本地震时间差了 1 小时 | 用了 `parseCenc` 解析 JMA 数据 | 按来源选解析函数 |
 | 震度显示 `5` 而不是 `5弱` | 用了 `level` 而不是 `shortLabel` | 展示统一走 `displayName` / `shortLabel` |
 | debug 包装不上（已有 release 版） | applicationId 后缀不同 | 先卸载旧包 |

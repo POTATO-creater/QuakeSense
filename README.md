@@ -20,7 +20,7 @@
 | 地震详情 | 震度/烈度、震级、深度、震中坐标、发布机构、测定状态 |
 | 紧急地震速报 | 后台前台服务监听 WebSocket，按震度阈值推送本地通知 + 应用内全屏告警 |
 | 离线可用 | Room 缓存历史记录，断网也能看；正常机 7 天 / 1GB 低端机 3 天（自动分级） |
-| 应用内更新 | 从 GitHub Release 读取 `update.json`，自动检查、下载、校验 SHA-256、调起安装 |
+| 应用内更新 | 静态清单 + GitHub Release 直链；两级更新源、可选国内加速代理、大小+SHA-256 双重校验、自动调起安装 |
 | 双通道 CI/CD | push 出 debug APK；打 tag 出签名 APK/AAB 并自动发布 Release |
 
 | 暂不支持（v0.1 计划） | 原因 |
@@ -67,9 +67,11 @@ QuakeSense/
 │   │   └── Components.kt
 │   └── update/                 应用内更新
 │       ├── UpdateManifest.kt    ★ update.json 的字段契约
+│       ├── UpdateUrls.kt        纯函数：两级更新源 + 下载代理拼接
 │       ├── UpdateChecker.kt     拉取 + 解析
 │       ├── UpdateRules.kt       纯函数版本判定（可单测）
-│       ├── ApkDownloader.kt     下载 + SHA-256 校验
+│       ├── ApkVerifier.kt       纯函数：大小快筛 + SHA-256 双重校验
+│       ├── ApkDownloader.kt     流式下载 + 进度 + 协程取消 + 双重校验
 │       ├── ApkInstaller.kt      FileProvider + 未知来源授权
 │       └── UpdateManager.kt     UI 状态机
 │
@@ -87,7 +89,7 @@ QuakeSense/
 │   ├── ci.yml                  push/PR：单测 + Debug APK
 │   └── release.yml             tag：签名出包 + 发布 + 回写 update.json
 │
-├── scripts/gen_update_json.py  update.json 生成器（CI 与本地共用）
+├── scripts/gen_update_json.py  update.json 生成器：aapt2 读版本 + git 提交生成说明
 ├── update.json                 ★ App 读取的更新清单（CI 自动回写）
 ├── gradle/libs.versions.toml   ★ 所有依赖版本，只有这一处
 ├── gradle.properties           ★ 版本号 + GitHub 仓库信息
@@ -117,6 +119,8 @@ QuakeSense/
 | 改数据库表结构 | `core/database/QuakeDatabase.kt` | **必须 version+1 并写迁移**，否则老用户升级闪退 |
 | 加一个用户设置项 | `core/database/UserPreferences.kt`（Keys + UserSettings + setter）→ `feature/settings/SettingsScreen.kt` | 两处都要改，否则设置存了但不显示 |
 | 改更新判定规则（强制更新等） | `core/update/UpdateRules.kt` | 应用内更新行为；`UpdateRulesTest.kt` 要同步 |
+| 改更新源/代理逻辑 | `core/update/UpdateUrls.kt` + `core/update/UpdateManager.kt` + 设置页更新源区 | `UpdateUrlsTest.kt` 要同步 |
+| 改下载校验逻辑 | `core/update/ApkVerifier.kt` + `ApkDownloader.kt` | `ApkVerifierTest.kt` 要同步 |
 | 改 update.json 字段 | `core/update/UpdateManifest.kt` + `scripts/gen_update_json.py` + `update.json` | **三处必须同步**，漏一处 App 就解析不到 |
 | 改 App 名称/图标 | `app/src/main/res/values/strings.xml`、`res/mipmap-*` | 桌面显示名与图标；图标建议同时替换 `store/play-icon-512.png` |
 | 改发版流程 | `.github/workflows/release.yml` | 发布产物与 update.json 回写 |

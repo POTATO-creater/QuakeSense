@@ -87,7 +87,7 @@ class AppContainer(private val context: Context) {
         downloader = ApkDownloader(context, okHttpClient, dispatchers),
         preferences = preferences,
         scope = applicationScope,
-        manifestUrl = BuildConfig.UPDATE_JSON_URL,
+        builtInManifestUrl = BuildConfig.UPDATE_JSON_URL,
         currentVersionCode = appVersion.first,
         currentVersionName = appVersion.second,
     )

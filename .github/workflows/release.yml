@@ -67,6 +67,35 @@ jobs:
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "📦 准备发布 v$VERSION_NAME (code $VERSION_CODE)"
 
+      # 关键卡点：新版本 versionCode 必须严格大于线上 update.json 的值。
+      # 这条校验杜绝「清单版本倒挂」—— 线上清单版本 >= 手机里的版本时，
+      # 用户检查更新永远显示"已是最新"，正是最难排查的更新失效问题。
+      - name: 校验 versionCode 严格递增（防版本倒挂）
+        run: |
+          set -euo pipefail
+          NEW_CODE="${{ steps.version.outputs.version_code }}"
+
+          # 读取 main 分支当前的 update.json（可能不存在，比如首次发布）
+          OLD_CODE=$(git show origin/main:update.json 2>/dev/null \
+            | python3 -c "import sys,json; print(json.load(sys.stdin).get('versionCode',0))" 2>/dev/null || echo "0")
+
+          echo "线上 update.json versionCode=$OLD_CODE，本次提交 versionCode=$NEW_CODE"
+          if [ "$NEW_CODE" -le "$OLD_CODE" ]; then
+            echo "::error::versionCode 必须严格递增：新值 $NEW_CODE 未大于线上值 $OLD_CODE，拒绝发版"
+            exit 1
+          fi
+          echo "✅ 版本递增校验通过"
+
+      # 找出上一个 tag，供 gen_update_json.py 从 git 提交生成更新说明
+      - name: 解析上一个 tag
+        id: prev
+        run: |
+          set -euo pipefail
+          # 按版本号倒序取除当前 tag 之外最近的一个
+          PREV=$(git tag --sort=-version:refname | grep -v "^${GITHUB_REF_NAME}$" | head -n 1 || true)
+          echo "prev_tag=$PREV" >> "$GITHUB_OUTPUT"
+          echo "上一个 tag: ${PREV:-（无，首次发布）}"
+
       - name: 准备签名密钥
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -123,6 +152,7 @@ jobs:
             --apk "dist/QuakeSense-${VERSION_NAME}.apk" \
             --apk-url "$APK_URL" \
             --changelog docs/CHANGELOG.md \
+            --prev-tag "${{ steps.prev.outputs.prev_tag }}" \
             --channel beta \
             --output update.json
 

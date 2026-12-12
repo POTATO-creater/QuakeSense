@@ -3,12 +3,14 @@ package com.zhenzhi.quakesense.core.update
 import android.content.Context
 import com.zhenzhi.quakesense.core.common.AppDispatchers
 import com.zhenzhi.quakesense.core.common.AppLog
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 
 sealed interface DownloadResult {
     data class Success(val file: File) : DownloadResult
@@ -16,12 +18,16 @@ sealed interface DownloadResult {
 }
 
 /**
- * 下载 APK 到应用私有缓存目录。
+ * 下载 APK 到应用私有目录。
  *
- * 三个必须做的防御：
- *  1. 校验 HTTP 状态码（GitHub Release 的下载链接会 302 到 objects.githubusercontent.com）
- *  2. 校验 SHA-256（半截文件装上去会 "解析包出错"，校验能提前拦住）
- *  3. 下载失败要删掉残留文件（否则下次可能装到旧包）
+ * 四道防御：
+ *  1. 校验 HTTP 状态码（GitHub Release 下载会 302 到 objects.githubusercontent.com）
+ *  2. 每写一批数据检查一次协程是否取消 —— 用户退后台/切页面时不白下，也不写坏文件
+ *  3. 大小快筛 + SHA-256 双重校验（[ApkVerifier]），挡住 404 网页与半截文件
+ *  4. 下载失败立刻删残留文件，避免下次装到旧包
+ *
+ * 文件放 filesDir 而非 cacheDir：1GB 低端机在存储紧张时系统会清 cache，
+ * 放到 filesDir 才不会因为"下完还没装就被回收"而失败。
  */
 class ApkDownloader(
     private val context: Context,
@@ -31,18 +37,22 @@ class ApkDownloader(
 
     suspend fun download(
         manifest: UpdateManifest,
+        proxyPrefix: String = "",
         onProgress: (percent: Int) -> Unit = {},
     ): DownloadResult = withContext(dispatchers.io) {
         if (manifest.apkUrl.isBlank()) {
             return@withContext DownloadResult.Failure("下载地址为空")
         }
 
-        val dir = File(context.cacheDir, "update").apply { mkdirs() }
+        val downloadUrl = UpdateUrls.applyProxy(manifest.apkUrl, proxyPrefix)
+        AppLog.d("APK 下载源: $downloadUrl")
+
+        val dir = File(context.filesDir, "update").apply { mkdirs() }
         val target = File(dir, "QuakeSense-${manifest.versionName.ifBlank { "latest" }}.apk")
         // 先清掉同名残留，避免 append 到旧文件后面
         if (target.exists()) target.delete()
 
-        val request = Request.Builder().url(manifest.apkUrl).build()
+        val request = Request.Builder().url(downloadUrl).build()
 
         try {
             client.newCall(request).execute().use { response ->
@@ -56,8 +66,11 @@ class ApkDownloader(
 
                 body.byteStream().use { input ->
                     target.outputStream().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        val buffer = ByteArray(8 * 1024)
                         while (true) {
+                            // 协程取消检查：OkHttp 的阻塞 read 不会自己响应取消，
+                            // 每读一批就主动抛 CancellationException 中断写入。
+                            currentCoroutineContext().ensureActive()
                             val read = input.read(buffer)
                             if (read == -1) break
                             output.write(buffer, 0, read)
@@ -78,11 +91,19 @@ class ApkDownloader(
                     return@withContext DownloadResult.Failure("下载内容为空")
                 }
 
-                // SHA-256 校验
-                if (manifest.sha256.isNotBlank()) {
-                    val actual = sha256Of(target)
-                    if (!actual.equals(manifest.sha256, ignoreCase = true)) {
-                        AppLog.e("APK 校验失败: 期望 ${manifest.sha256}, 实际 $actual")
+                // 双重校验：先大小快筛，再 SHA-256
+                when (val verified = ApkVerifier.verify(target, manifest.sizeBytes, manifest.sha256)) {
+                    is ApkVerifier.Result.Ok -> Unit
+                    is ApkVerifier.Result.SizeMismatch -> {
+                        AppLog.e(
+                            "APK 大小校验失败: 实际 ${verified.actual} 字节, " +
+                                "期望 ${verified.expected} 字节（可能是 404 网页或半截文件）",
+                        )
+                        target.delete()
+                        return@withContext DownloadResult.Failure("安装包大小不符，请重试或检查更新源")
+                    }
+                    is ApkVerifier.Result.HashMismatch -> {
+                        AppLog.e("APK 校验失败: 期望 ${verified.expected}, 实际 ${verified.actual}")
                         target.delete()
                         return@withContext DownloadResult.Failure("安装包校验失败，请重试")
                     }
@@ -97,25 +118,10 @@ class ApkDownloader(
             DownloadResult.Failure("下载中断，请检查网络", e)
         } catch (e: Exception) {
             target.delete()
+            // 协程取消不要吞掉，交给上层处理
+            if (!currentCoroutineContext().isActive) throw e
             AppLog.e("APK 下载异常", e)
             DownloadResult.Failure("下载出错：${e.message ?: "未知错误"}", e)
         }
-    }
-
-    private fun sha256Of(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val read = input.read(buffer)
-                if (read == -1) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    companion object {
-        private const val DEFAULT_BUFFER_SIZE = 8 * 1024
     }
 }

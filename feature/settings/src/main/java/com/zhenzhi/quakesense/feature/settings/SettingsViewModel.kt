@@ -61,6 +61,19 @@ class SettingsViewModel(
 
     fun checkUpdate() = updateManager.checkManually()
 
+    /** 当前实际生效的清单地址（设置页展示用） */
+    fun effectiveUpdateUrl(): String = updateManager.resolveManifestUrl(settings.value)
+
+    /** 保存用户自定义的更新源地址；传空串恢复内置地址 */
+    fun setCustomUpdateUrl(url: String) {
+        viewModelScope.launch { preferences.setCustomUpdateUrl(url) }
+    }
+
+    /** 保存下载加速代理前缀；传空串恢复直连 */
+    fun setUpdateProxyPrefix(prefix: String) {
+        viewModelScope.launch { preferences.setUpdateProxyPrefix(prefix) }
+    }
+
     fun downloadUpdate() = updateManager.downloadAndInstall()
 
     fun skipUpdate() = updateManager.skipCurrentVersion()

@@ -3,6 +3,7 @@ package com.zhenzhi.quakesense.core.update
 import android.content.Context
 import com.zhenzhi.quakesense.core.common.AppLog
 import com.zhenzhi.quakesense.core.database.UserPreferences
+import com.zhenzhi.quakesense.core.database.UserSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +31,9 @@ sealed interface UpdateUiState {
  *  - [checkOnLaunch]  启动时静默检查（6 小时内不重复请求，且尊重用户「跳过此版本」）
  *  - [checkManually]  设置页「检查更新」，无论结果都反馈
  *  - [downloadAndInstall] 用户点「立即更新」
+ *
+ * 更新源两级：设置里填的地址 [UserSettings.customUpdateUrl] 优先，
+ * 没填则用编译期注入的 [builtInManifestUrl]（BuildConfig）。换清单地址不用重新打包。
  */
 class UpdateManager(
     private val context: Context,
@@ -37,7 +41,7 @@ class UpdateManager(
     private val downloader: ApkDownloader,
     private val preferences: UserPreferences,
     private val scope: CoroutineScope,
-    private val manifestUrl: String,
+    private val builtInManifestUrl: String,
     private val currentVersionCode: Int,
     val currentVersionName: String,
 ) {
@@ -46,6 +50,10 @@ class UpdateManager(
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
     private var pendingManifest: UpdateManifest? = null
+
+    /** 当前实际使用的清单地址（设置页展示用） */
+    fun resolveManifestUrl(settings: UserSettings): String =
+        UpdateUrls.resolveManifestUrl(settings.customUpdateUrl, builtInManifestUrl)
 
     /**
      * 启动时静默检查。
@@ -59,26 +67,26 @@ class UpdateManager(
                 AppLog.d("跳过启动检查：距上次检查仅 ${elapsed / 60_000} 分钟")
                 return@launch
             }
-            runCheck(isManual = false, skippedVersionCode = settings.skippedUpdateVersionCode)
+            runCheck(isManual = false, settings = settings)
         }
     }
 
     fun checkManually() {
         scope.launch {
-            val settings = preferences.settings.first()
-            runCheck(isManual = true, skippedVersionCode = settings.skippedUpdateVersionCode)
+            runCheck(isManual = true, settings = preferences.settings.first())
         }
     }
 
-    private suspend fun runCheck(isManual: Boolean, skippedVersionCode: Int) {
+    private suspend fun runCheck(isManual: Boolean, settings: UserSettings) {
         _state.value = UpdateUiState.Checking
+        val manifestUrl = resolveManifestUrl(settings)
         val result = checker.check(manifestUrl, currentVersionCode)
         preferences.setLastUpdateCheckAt(System.currentTimeMillis())
 
         when (result) {
             is UpdateCheckResult.Available -> {
                 // 用户主动检查时，即使之前跳过过也要提示（他显然改主意了）
-                if (!isManual && result.manifest.versionCode == skippedVersionCode) {
+                if (!isManual && result.manifest.versionCode == settings.skippedUpdateVersionCode) {
                     _state.value = UpdateUiState.Idle
                     return
                 }
@@ -131,8 +139,9 @@ class UpdateManager(
      */
     fun downloadAndInstall(manifest: UpdateManifest) {
         scope.launch {
+            val proxyPrefix = preferences.settings.first().updateProxyPrefix
             _state.value = UpdateUiState.Downloading(0)
-            when (val result = downloader.download(manifest) { percent ->
+            when (val result = downloader.download(manifest, proxyPrefix) { percent ->
                 _state.value = UpdateUiState.Downloading(percent)
             }) {
                 is DownloadResult.Success -> {

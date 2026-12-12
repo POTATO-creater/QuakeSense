@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <!-- 应用内更新下载的 APK 存放目录 -->
-    <cache-path name="apk_update" path="update/" />
-    <external-cache-path name="apk_update_ext" path="update/" />
+    <!-- 应用内更新下载的 APK 存放目录（主用，filesDir 不会被系统低存储回收） -->
+    <files-path name="apk_update" path="update/" />
+    <!-- 兼容旧版本曾下载到 cacheDir 的残留文件 -->
+    <cache-path name="apk_update_ext" path="update/" />
 </paths>

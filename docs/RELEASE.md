@@ -118,9 +118,20 @@ git push origin main --tags
 Actions → Release 工作流，会依次执行：
 
 ```
-校验 tag 与版本号 → 解码 keystore → 出 APK/AAB → 生成 update.json
+校验 tag 与版本号 → 校验 versionCode 严格递增 → 解析上一个 tag
+→ 解码 keystore → 出 APK/AAB → aapt2 读 APK 版本交叉校验
+→ 生成 update.json（更新说明取两次 tag 间的 git 提交）
 → 创建 Release → 回写 update.json 到 main
 ```
+
+三个自动卡点（防止"检查更新失效"类事故）：
+
+1. **versionCode 严格递增**：新值必须大于 main 分支现有 `update.json` 的值，否则直接失败。
+   这是为了避免版本倒挂——线上清单版本不比手机里的高，用户就永远看到"已是最新"。
+2. **aapt2 交叉校验**：从 APK 读出的 `versionCode` 必须与 `gradle.properties` 一致，
+   防止 tag 与打出来的包对不上。
+3. **更新说明自动提取**：优先用 `git log <上一个tag>..HEAD` 的提交标题，
+   读不到才回退到 `docs/CHANGELOG.md`，所以即使忘了写 CHANGELOG 也不会空。
 
 完成后：
 - Release 页面出现 `QuakeSense-0.0.2.apk`、`.aab`、`update.json`
@@ -138,15 +149,31 @@ Actions → Release 工作流，会依次执行：
 | `minSupportedVersionCode` | int | 本地低于它 → **强制更新** | 用于接口不兼容、严重 bug |
 | `publishedAt` | string | 发布时间 RFC3339 | CI 自动填 |
 | `channel` | string | `beta` / `stable` | v0.0.1 用 beta |
-| `apkUrl` | string | APK 直链 | 必须是 https，且能直接下载 |
-| `sha256` | string | 下载后校验 | 为空则跳过校验（不建议） |
-| `sizeBytes` | long | 展示包大小、算进度 | CI 自动填 |
-| `changelog` | string[] | 更新说明，最多展示 5 条 | CI 从 CHANGELOG.md 提取 |
+| `apkUrl` | string | APK 官方直链 | 必须 https；加速前缀由 App 设置页拼接，不写进清单 |
+| `sha256` | string | 下载后指纹校验 | CI 从 APK 自动算；为空则跳过（不建议） |
+| `sizeBytes` | long | 展示包大小、算进度、大小快筛 | CI 自动填 |
+| `changelog` | string[] | 更新说明，最多展示 5 条 | CI 取两次 tag 间的 git 提交，回退 CHANGELOG.md |
 | `forceUpdate` | bool | true → 弹窗不可关闭 | 紧急撤回版本时用 |
 | `releaseNotesUrl` | string | Release 页面 | CI 自动填 |
 
 **紧急撤回某版本**：手动改 `main` 分支的 `update.json`，把 `minSupportedVersionCode` 设成要作废的版本号 +1，
 App 下次检查就会强制用户升级。
+
+### 3.1 用户端如何改更新源（无需重装 App）
+
+设置页 →「版本更新」卡片底部有「更新源设置」，两个输入框：
+
+| 输入项 | 作用 | 留空时 |
+|---|---|---|
+| 更新清单地址（update.json） | 改用自建/镜像清单，例如 Gitee 镜像 | 用编译期内置的 `https://raw.githubusercontent.com/...` |
+| 下载加速代理前缀 | APK 下载走 gh-proxy 之类镜像，如 `https://gh-proxy.com/` | 直连 GitHub 官方直链 |
+
+两者都存 DataStore，点「保存更新源」生效，「恢复默认」清空。
+清单里的 `apkUrl` 始终是官方直链，加速前缀只在下载那一刻拼上去 —— 所以换代理不用重新发版，
+也不会出现"清单写死了失效代理、所有用户都下不动"的问题。
+
+> 校验兜底：下载完先按 `sizeBytes` 快筛（挡 404 网页），再校验 `sha256`（挡损坏包），
+> 任一不符就删包报错。所以即使填了错误的镜像地址，也只会下载失败，绝不会装上坏包。
 
 ---
 
