@@ -1,0 +1,234 @@
+# 架构说明
+
+本文解释「为什么这样分层」，以及改动时容易踩的坑。改代码前建议先读完第 1、3 节。
+
+---
+
+## 1. 模块依赖规则
+
+```
+                    ┌──────────┐
+                    │   app    │  组装层：唯一知道所有模块的地方
+                    └────┬─────┘
+        ┌────────────────┼────────────────┐
+        ▼                ▼                ▼
+   ┌─────────┐      ┌─────────┐      ┌──────────┐
+   │ feature │ ...  │ feature │      │  update  │
+   └────┬────┘      └────┬────┘      └────┬─────┘
+        │                │                │
+        └────────┬───────┴────────────────┘
+                 ▼
+            ┌─────────┐
+            │  data   │  Repository：唯一的数据入口
+            └────┬────┘
+        ┌────────┴────────┐
+        ▼                 ▼
+  ┌───────────┐    ┌────────────┐
+  │  network  │    │  database  │
+  └─────┬─────┘    └──────┬─────┘
+        └────────┬────────┘
+                 ▼
+            ┌─────────┐   ┌──────────────┐
+            │ common  │◄──│ designsystem │
+            └─────────┘   └──────────────┘
+```
+
+**四条硬规则**：
+
+1. `feature` **不允许**依赖另一个 `feature`。跨页面共享状态走导航参数，或像 `EewCenter` 那样显式建一个总线。
+2. `feature` **不允许**直接依赖 `retrofit` / `OkHttp` / `Room`。只能通过 `Repository`。
+3. 依赖必须单向。出现过 `network → database` 的需求就说明分层错了，应该是 `data` 层来组合。
+4. `app` 是唯一可以 new 任何对象的模块，它的职责就是组装，不放业务逻辑。
+
+违反规则的后果很直接：循环依赖会让 Gradle 直接报错，而反向依赖会让单测没法独立跑（比如 feature 里直接 new Retrofit，就没法注入假数据）。
+
+---
+
+## 2. 为什么用手动依赖注入，不用 Hilt
+
+`app/AppContainer.kt` 是唯一的对象图，全文约 60 行。
+
+**选择它的理由**：
+
+| 维度 | 手动 Container | Hilt |
+|---|---|---|
+| 构建速度 | 无注解处理器 | KSP 全量处理，增量构建明显变慢 |
+| 报错可读性 | 就是普通 Kotlin 栈 | 编译期生成的代码栈很难读 |
+| 依赖可见性 | 打开一个文件看全貌 | 散落在十几个 `@Module` 里 |
+| 学习成本 | 会 Kotlin 就会 | 需要理解 Component / Scope / Qualifier |
+| 规模上限 | 约 20 个依赖、3-4 人 | 无限 |
+
+v0.0.1 只有 10 来个依赖，手动组装更划算。
+
+**什么时候该迁移到 Hilt**：模块超过 20 个、需要按页面作用域管理对象、多人并行开发且频繁冲突。
+
+**迁移路径（不需要重写业务代码）**：
+
+1. 给 `AppContainer` 里的每个 `val` 加 `@Provides` 到一个 `@Module`
+2. `QuakeApp` 加 `@HiltAndroidApp`，`MainActivity` 加 `@AndroidEntryPoint`
+3. `ViewModel` 改成 `@HiltViewModel` + `@Inject constructor`
+4. 删掉 `QuakeSenseApp.kt` 里的 `viewModelFactory { initializer { ... } }`，改用 `hiltViewModel()`
+
+因为所有类都是构造器注入（`class XxxRepository(private val ...)`），迁移只需要动这一圈「接线」，业务代码一行不用改。
+
+---
+
+## 3. 数据流：以列表页为例
+
+```
+用户打开 App
+   │
+   ├─(1) Room Flow 立刻吐出缓存 ──► 列表显示旧数据（首屏不空白）
+   │
+   └─(2) refresh() 打网络
+            │
+            ├─ 成功 → 写 Room → Flow 再吐一次 → 列表自动更新
+            └─ 失败 → 返回 Failure → 顶部错误横幅，旧数据保留
+```
+
+对应代码：
+
+```kotlin
+// EarthquakeRepository.kt
+fun observeEarthquakes(): Flow<List<Earthquake>> =      // (1) 缓存优先
+    dao.observeRecent().map { it.map(EarthquakeEntity::toDomain) }
+
+suspend fun refresh(): ApiResult<Int> { ... }           // (2) 刷新落库
+```
+
+```kotlin
+// EarthquakeListViewModel.kt
+init {
+    viewModelScope.launch {                              // 订阅缓存
+        repository.observeEarthquakes().collect { ... }
+    }
+    refresh(isInitial = true)                            // 同时触发刷新
+}
+```
+
+**关键点**：ViewModel 不把网络结果直接塞进 UI 状态。网络结果只写数据库，UI 只信数据库。
+这样「缓存」和「网络」永远只有一条渲染路径，不会出现"刷新后列表闪一下又变回去"的经典 bug。
+
+---
+
+## 4. 震度模型：两套体系不能混算
+
+这是本项目最容易写错的地方，单独说明。
+
+| | 中国地震台网 | 日本气象厅 |
+|---|---|---|
+| 名称 | 烈度 | 震度 |
+| 取值范围 | Ⅰ~Ⅻ 度（接口给数字字符串 `"5"`） | 1~7，5/6 分强弱（`"5-"` `"5+"`） |
+| 时区 | UTC+8 | UTC+9 |
+
+`SeismicIntensity` 的设计：
+
+```kotlin
+data class SeismicIntensity(
+    val raw: String,       // 原始值，展示和排查问题都用它
+    val level: Int,        // 归一化：CENC 1..12，JMA 1..9，0 = 不明
+    val scale: IntensityScale,  // CENC / JMA，决定"度"还是"震度"
+) {
+    val tier: Int  // 0..6 视觉档位，只用于配色和通知阈值
+}
+```
+
+**为什么需要 `tier`**：直接比较 `level` 会出错 —— JMA 的 5 和 CENC 的 5 完全不是一个强度。
+`tier` 把两者都压到 0~6 共 7 档（微/轻/中/强/甚强/剧烈/不明），只用于「配色」和「通知阈值」这两个场景，
+**不用来做跨源的强度排序**。
+
+改这部分逻辑时务必同步 `SeismicIntensityTest`，里面每个断言都对应一个真实接口的边界值。
+
+---
+
+## 5. 时区：三个来源三种格式
+
+| 接口 | 时区 | 格式示例 | 解析函数 |
+|---|---|---|---|
+| `cenc_eqlist` / `cenc_eew` | UTC+8 | `2026-11-24 15:45:48` | `TimeFormats.parseCenc()` |
+| `jma_eqlist` / `jma_eew` | UTC+9 | `2026/11/24 15:45` | `TimeFormats.parseJma()` |
+| `jma_earthquake_detail` | UTC | `2026-11-24T06:45:00Z` | `TimeFormats.parseIso()` |
+
+所有解析结果统一成 `java.time.Instant`（绝对时刻），展示时再用设备本地时区格式化。
+**不要在数据层做时区转换**，只存 Instant，避免"日本时间被当成中国时间"这种错。
+
+`TimeFormatsTest` 里有一条专门的测试：同一时刻用 JST 和 CST 两种写法解析，结果必须相等。
+
+---
+
+## 6. WebSocket 与重连策略
+
+`EewSocketClient` 的约定：
+
+- 端点 `wss://ws-api.wolfx.jp/all_eew`（聚合通道，一次连接收所有预警源）
+- 服务端每 1 分钟发 `heartbeat`，客户端收到 `heartbeat` / `pong` 直接丢弃，不往业务层送
+- 断线重连：1s → 2s → 4s → 8s → 16s → 30s 封顶，连上后重置计数
+- 同时只保留一条连接（`webSocket` 字段），重连前先关旧的
+
+**为什么不自己写心跳**：OkHttp 的 `pingInterval(30s)` 更底层也更可靠，应用层不需要再发 `ping`。
+
+**为什么必须走前台服务**：Android 8+ 后台普通 Service 会被系统回收，而地震预警恰恰要求"后台持续运行"。
+代价是必须常驻一条通知，且 Android 14+ 要声明 `foregroundServiceType="dataSync"`。
+
+---
+
+## 7. 应用内更新链路
+
+```
+启动 / 手动点检查
+   │
+   ▼
+UpdateChecker ── GET raw.githubusercontent.com/.../update.json（带时间戳防缓存）
+   │
+   ▼
+UpdateRules.evaluate(manifest, currentVersionCode)   ← 纯函数，可单测
+   │
+   ├─ versionCode 更高 → Available(mandatory?)
+   ├─ 相同或更低      → UpToDate
+   └─ 数据不完整      → Failed
+   │
+   ▼
+UpdateManager（StateFlow 状态机）
+   │
+   ├─ Downloading  → ApkDownloader（写 cacheDir/update/，校验 SHA-256）
+   ├─ ReadyToInstall → ApkInstaller（FileProvider + ACTION_VIEW）
+   └─ NeedsInstallPermission → 引导去系统设置授权
+```
+
+设计要点：
+
+- **状态机在 core 层**，UI 只消费 `StateFlow`。以后要做"下载完成后静默安装"或"WiFi 才下载"都只改 Manager。
+- **SHA-256 必校验**。GitHub Release 下载会 302 到 `objects.githubusercontent.com`，中途断掉会得到半截文件，装上去报"解析包出错"。
+- **跳过版本记忆**存在 DataStore，避免每次启动都弹同一个更新框。
+- update.json 是 App 与 CI 的**契约**，改字段要三处同步（见 README 第 3 节）。
+
+---
+
+## 8. 新增一个 feature 的完整步骤
+
+以"津波预警页"为例：
+
+1. `settings.gradle.kts` 加 `include(":feature:tsunami")`
+2. 复制 `feature/detail/build.gradle.kts`，改 `namespace`
+3. 写 `TsunamiViewModel`（构造器注入 `EarthquakeRepository`）
+4. 写 `TsunamiScreen`（无状态）+ `TsunamiRoute`（接 ViewModel）
+5. `app/build.gradle.kts` 加 `implementation(project(":feature:tsunami"))`
+6. `QuakeSenseApp.kt` 加 `composable(Route.TSUNAMI) { ... }`，用 `viewModelFactory` 创建 VM
+7. `README.md` 目录地图 + `docs/ARCHITECTURE.md` 依赖图同步更新
+
+**不需要改的地方**：`AppContainer`（除非要新依赖）、`core` 下任何模块（Repository 已有 `fetchTsunami()`）。
+
+---
+
+## 9. 常见坑速查
+
+| 现象 | 原因 | 解法 |
+|---|---|---|
+| `Manifest merger failed` | 某模块 `minSdk` 与其他不一致 | 全部模块统一改 |
+| 老用户升级后打开闪退 | 改了 Room 表结构没写迁移 | 加 migration，或内测期用 `fallbackToDestructiveMigration` |
+| 列表刷新后变空的 | ViewModel 直接把网络结果覆盖了缓存 Flow | 只写库，UI 只读库 |
+| 通知不弹 | Android 13+ 没申请 POST_NOTIFICATIONS | `MainActivity.askNotificationPermissionIfNeeded()` |
+| 更新下载后装不上 | 没授权"安装未知应用" | `ApkInstaller.canInstallPackages()` 返回 false 时引导授权 |
+| 日本地震时间差了 1 小时 | 用了 `parseCenc` 解析 JMA 数据 | 按来源选解析函数 |
+| 震度显示 `5` 而不是 `5弱` | 用了 `level` 而不是 `shortLabel` | 展示统一走 `displayName` / `shortLabel` |
+| debug 包装不上（已有 release 版） | applicationId 后缀不同 | 先卸载旧包 |
