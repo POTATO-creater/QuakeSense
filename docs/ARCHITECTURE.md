@@ -257,6 +257,7 @@ data class SeismicIntensity(
 
 | 现象 | 原因 | 解法 |
 |---|---|---|
+| 列表显示「数据格式异常」 | Retrofit 只有 kotlinx-serialization 转换器，把接口返回的对象 JSON 当字符串字面量解码抛异常 | `NetworkFactory` 必须先装 `ScalarsConverterFactory` 再装 kotlinx 转换器（顺序关键）；见 `RetrofitStringParsingTest` |
 | `Manifest merger failed` | 某模块 `minSdk` 与其他不一致 | 全部模块统一改 |
 | 老用户升级后打开闪退 | 改了 Room 表结构没写迁移 | 加 migration，或内测期用 `fallbackToDestructiveMigration` |
 | 列表刷新后变空的 | ViewModel 直接把网络结果覆盖了缓存 Flow | 只写库，UI 只读库 |

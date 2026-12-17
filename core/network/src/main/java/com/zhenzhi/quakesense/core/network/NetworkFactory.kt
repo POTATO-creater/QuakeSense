@@ -6,6 +6,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.converter.scalars.ScalarsConverterFactory
 import java.util.concurrent.TimeUnit
 
 /**
@@ -63,6 +64,10 @@ object NetworkFactory {
         return Retrofit.Builder()
             .baseUrl(WOLFX_BASE_URL)
             .client(client)
+            // 顺序关键：接口方法返回的是原始 String，必须先由 Scalars 按纯文本读出整个响应体。
+            // 如果 kotlinx-serialization 转换器排在前面，它会把 "No1":{…} 这种对象 JSON
+            // 当成 JSON 字符串字面量解码，直接抛 SerializationException（表现为「数据格式异常」）。
+            .addConverterFactory(ScalarsConverterFactory.create())
             .addConverterFactory(WolfxJson.asConverterFactory(contentType))
             .build()
             .create(WolfxApi::class.java)
