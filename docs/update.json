@@ -1,18 +1,18 @@
 {
-  "versionCode": 1,
-  "versionName": "0.0.1",
+  "versionCode": 2,
+  "versionName": "0.0.2",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-10T10:00:00Z",
+  "publishedAt": "2026-12-10T12:00:00Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.1/QuakeSense-0.0.1.apk",
-  "sha256": "030f6bbee051bab54d280ec058066df854743ee1e9276f2f514a60e5cf2b3f19",
-  "sizeBytes": 18188408,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.2/QuakeSense-0.0.2.apk",
+  "sha256": "472c51762b3752c27339c5f2d0f158fc9ccd38f7ba11c3750e1d9e32c78abbd0",
+  "sizeBytes": 18083467,
   "changelog": [
-    "首个内测版本：中国地震台网 + 日本气象厅地震列表",
-    "地震详情页：震度、震级、深度、坐标、发布机构",
-    "紧急地震速报（EEW）后台监听与本地通知",
-    "应用内更新：从 GitHub Release 检查并安装新版本"
+    "修复列表「数据格式异常」：接口数据现在能正常加载",
+    "更新清单改用 GitHub Pages 托管，检查更新更稳定",
+    "新增更新源配置：可自定义清单地址与下载加速代理",
+    "下载安装增加大小 + SHA-256 双重校验，防止损坏包"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.2"
 }
