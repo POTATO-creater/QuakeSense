@@ -96,8 +96,10 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // 强制正式签名：上面的 check 已保证 release 构建时密钥存在，决不退回 debug
-            signingConfig = signingConfigs.getByName("release")
+            // 强制正式签名：上面的 check 已保证 release 构建时密钥存在，决不退回 debug。
+            // 用 findByName 而非 getByName —— CI 跑 debug 单测时没有密钥、signingConfigs 里没有 "release"，
+            // getByName 会在配置阶段就抛异常，导致连 debug 构建都跑不起来。
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
