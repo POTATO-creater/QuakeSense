@@ -25,11 +25,11 @@
 ```bash
 keytool -genkeypair -v \
   -keystore release.jks \
-  -alias quakemonitor \
-  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias quakesense \
+  -keyalg RSA -keysize 2048 -validity 9125 \
   -storepass 你的仓库密码 \
   -keypass 你的密钥密码 \
-  -dname "CN=QuakeSense, OU=Personal, O=Personal, L=City, ST=Province, C=CN"
+  -dname "CN=QuakeSense, OU=QuakeSense, O=QuakeSense, L=China, ST=China, C=CN"
 ```
 
 生成后**立刻做两件事**：
@@ -45,11 +45,12 @@ keytool -genkeypair -v \
 |---|---|---|
 | `SIGNING_KEYSTORE_BASE64` | keystore 的 base64 | `base64 -w 0 release.jks`（macOS 用 `base64 -i release.jks`） |
 | `SIGNING_STORE_PASSWORD` | 仓库密码 | 生成时你设的 |
-| `SIGNING_KEY_ALIAS` | `quakemonitor` | 生成时你设的 |
+| `SIGNING_KEY_ALIAS` | `quakesense` | 生成时你设的 |
 | `SIGNING_KEY_PASSWORD` | 密钥密码 | 生成时你设的 |
 
-> 四个都没配也能跑 CI，但产物会用 debug 签名 —— **可以内测，绝不能上架**。
-> 流水线会打一条 `::warning::` 提醒。
+> **强制正式签名，不再发 debug 包**：`app/build.gradle.kts` 会在 release 构建时检查密钥，
+> 缺任何一个就直接构建失败；`release.yml` 里缺 `SIGNING_KEYSTORE_BASE64` 也会 `::error::` 退出。
+> 这是为了防止误发 debug 包——debug 包名带 `.debug` 后缀、签名不同，无法覆盖正式版、也不能上架。
 
 ### 1.3 本地出签名包（可选）
 

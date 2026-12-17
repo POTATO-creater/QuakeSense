@@ -42,6 +42,17 @@ fun secret(envKey: String, propKey: String): String? =
 val releaseStoreFile = secret("SIGNING_STORE_FILE", "storeFile")
 val hasReleaseKeystore = !releaseStoreFile.isNullOrBlank() && rootProject.file(releaseStoreFile).exists()
 
+// 发布正式包强制要求正式签名密钥：只要本次任务涉及 release 构建，缺密钥就直接失败，
+// 绝不再退回 debug 签名（debug 包不能上架、且与正式版签名不一致无法覆盖升级）。
+val wantsReleaseBuild = gradle.startParameter.taskNames.any {
+    it.contains("release", ignoreCase = true)
+}
+check(!wantsReleaseBuild || hasReleaseKeystore) {
+    "发布 release 必须使用正式签名！请配置环境变量 SIGNING_STORE_FILE / SIGNING_STORE_PASSWORD / " +
+        "SIGNING_KEY_ALIAS / SIGNING_KEY_PASSWORD，或在项目根目录创建 keystore.properties。" +
+        "已拒绝退回 debug 签名。"
+}
+
 android {
     namespace = "com.zhenzhi.quakesense"
     compileSdk = 35
@@ -62,6 +73,7 @@ android {
     }
 
     signingConfigs {
+        // 只有确认有密钥时才创建；上面的 check 已保证 release 构建走到这里时密钥一定存在
         if (hasReleaseKeystore) {
             create("release") {
                 storeFile = rootProject.file(releaseStoreFile!!)
@@ -84,13 +96,8 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // 有正式密钥就用正式签名；没有（比如别人 fork 后直接跑 CI）就退回 debug 签名，
-            // 保证产物是可安装的 APK 而不是 unsigned 包。
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // 强制正式签名：上面的 check 已保证 release 构建时密钥存在，决不退回 debug
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

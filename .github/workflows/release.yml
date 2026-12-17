@@ -105,7 +105,8 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > release.jks
             echo "✅ 已从 Secrets 载入 release.jks"
           else
-            echo "::warning::未配置 SIGNING_KEYSTORE_BASE64，将使用 debug 签名（只能内测，不能上架）"
+            echo "::error::未配置 SIGNING_KEYSTORE_BASE64，拒绝发布 debug 包。请先在仓库 Settings → Secrets 配置 4 个签名变量"
+            exit 1
           fi
 
       - name: 构建 Release APK 与 AAB

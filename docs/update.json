@@ -1,18 +1,17 @@
 {
-  "versionCode": 2,
-  "versionName": "0.0.2",
+  "versionCode": 3,
+  "versionName": "0.0.3",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-10T12:00:00Z",
+  "publishedAt": "2026-12-17T14:20:00Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.2/QuakeSense-0.0.2.apk",
-  "sha256": "472c51762b3752c27339c5f2d0f158fc9ccd38f7ba11c3750e1d9e32c78abbd0",
-  "sizeBytes": 18083467,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.3/QuakeSense-0.0.3.apk",
+  "sha256": "5817974d26f565bbf17a01737098ecec3f5b17c5c4701318dc1d75dd080a3a50",
+  "sizeBytes": 11853032,
   "changelog": [
-    "修复列表「数据格式异常」：接口数据现在能正常加载",
-    "更新清单改用 GitHub Pages 托管，检查更新更稳定",
-    "新增更新源配置：可自定义清单地址与下载加速代理",
-    "下载安装增加大小 + SHA-256 双重校验，防止损坏包"
+    "首个正式签名版本，包名改为 com.zhenzhi.quakesense",
+    "注意：与旧 .debug 内测包是两个独立应用，请卸载旧包后安装",
+    "沿用 v0.0.2 的数据解析修复与更新系统重构"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.2"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.3"
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- 只备份用户偏好，不备份缓存的 API 数据 -->
-    <include domain="sharedpref" path="." />
+    <!-- 不备份缓存的地震数据（可随时从网络重建），其余（含用户偏好）默认备份。
+         注意：lint 要求 exclude 的路径必须落在一个被 include 的域里，
+         所以这里不写 include 限制域（默认全量），只 exclude 数据库。 -->
     <exclude domain="database" path="quake.db" />
 </full-backup-content>
