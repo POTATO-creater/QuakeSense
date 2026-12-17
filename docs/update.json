@@ -5,8 +5,8 @@
   "publishedAt": "2026-12-10T10:00:00Z",
   "channel": "beta",
   "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.1/QuakeSense-0.0.1.apk",
-  "sha256": "",
-  "sizeBytes": 0,
+  "sha256": "030f6bbee051bab54d280ec058066df854743ee1e9276f2f514a60e5cf2b3f19",
+  "sizeBytes": 18188408,
   "changelog": [
     "首个内测版本：中国地震台网 + 日本气象厅地震列表",
     "地震详情页：震度、震级、深度、坐标、发布机构",
