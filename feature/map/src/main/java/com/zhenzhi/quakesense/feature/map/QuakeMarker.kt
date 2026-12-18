@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import androidx.compose.ui.graphics.toArgb
 import com.zhenzhi.quakesense.core.designsystem.intensityColor
 import com.zhenzhi.quakesense.core.network.model.Earthquake
@@ -27,15 +28,37 @@ import kotlin.math.roundToInt
  */
 internal object QuakeMarker {
 
+    /**
+     * Bitmap 缓存（v0.0.5 卡顿优化）。
+     * 震中样式只由「震度档位 + 震级档位」决定，组合数有限（7 档 × ~20 级），
+     * 缓存后一次数据刷新只需画十几个新 Bitmap，而不是给每条记录都重画一张。
+     * 上限 96 张，按 28px 半径算内存占用 < 1MB。
+     */
+    private val bitmapCache = object : LruCache<Int, Bitmap>(96) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount / 1024
+    }
+
+    /** 震级量化到 0.5 一档，作为缓存 key 的一部分 */
+    private fun magnitudeBucket(magnitude: Double): Int = (magnitude * 2).roundToInt()
+
+    private fun cacheKey(tier: Int, bucket: Int): Int = tier * 1000 + bucket
+
     fun create(context: Context, quake: Earthquake): Drawable {
         val tier = quake.intensity.tier
+        val magnitude = quake.magnitudeValue ?: 3.0
+        val bucket = magnitudeBucket(magnitude)
+        val key = cacheKey(tier, bucket)
+
+        bitmapCache.get(key)?.let { cached ->
+            return BitmapDrawable(context.resources, cached)
+        }
+
         val baseColor = intensityColor(tier).toArgb()
         val r = Color.red(baseColor)
         val g = Color.green(baseColor)
         val b = Color.blue(baseColor)
 
         // 半径按震级线性映射：3 级约 12px，8 级约 26px，避免大震标把小震完全盖住
-        val magnitude = quake.magnitudeValue ?: 3.0
         val radiusPx = (10 + magnitude * 2.2).roundToInt().coerceIn(9, 28)
         val size = radiusPx * 2 + 8 // 给外圈留白，避免被裁切
         val c = size / 2f
@@ -64,6 +87,7 @@ internal object QuakeMarker {
         paint.color = Color.WHITE
         canvas.drawCircle(c, c, 2.2f, paint)
 
+        bitmapCache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
     }
 }
