@@ -18,6 +18,7 @@
 |---|---|
 | 地震列表 | 中国地震台网 + 日本气象厅，最多各 50 条，按发震时刻倒序 |
 | 地震详情 | 震度/烈度、震级、深度、震中坐标、发布机构、测定状态 |
+| 震中地图 | osmdroid 展示全部震中（自绘靶心标记：颜色=震度、半径=震级），点击看信息卡；可从列表顶栏或详情页进入并定位；无 API Key、瓦片可离线缓存 |
 | 紧急地震速报 | 后台前台服务监听 WebSocket，按震度阈值推送本地通知 + 应用内全屏告警 |
 | 离线可用 | Room 缓存历史记录，断网也能看；正常机 7 天 / 1GB 低端机 3 天（自动分级） |
 | 应用内更新 | 静态清单 + GitHub Release 直链；两级更新源、可选国内加速代理、大小+SHA-256 双重校验、自动调起安装 |
@@ -25,7 +26,6 @@
 
 | 暂不支持（v0.1 计划） | 原因 |
 |---|---|
-| 震中地图 | 需要接入高德/Google Maps SDK 与 API Key，v0.0.1 不引入外部密钥 |
 | 津波/特别情报界面 | 接口已接入数据层（`fetchTsunami` / `fetchSpecialReports`），UI 待做 |
 | 开机自启、强杀保活 | 需要引导用户关闭电池优化，属体验优化项 |
 | 多语言 | 资源目录已留 `zh/ja/en`，v0.0.1 只有中文文案 |
@@ -83,6 +83,12 @@ QuakeSense/
 │   │   ├── EewNotifier.kt      通知渠道与告警通知
 │   │   ├── EewCenter.kt        服务 ↔ UI 的事件总线
 │   │   └── EewAlertOverlay.kt  全屏告警浮层
+│   ├── map/                    震中地图（详见 docs/MAP.md）
+│   │   ├── MapConfig.kt        osmdroid 配置：UA + 瓦片缓存
+│   │   ├── MapViewModel.kt     有坐标的地震列表
+│   │   ├── QuakeMapView.kt     Compose ↔ osmdroid 桥接
+│   │   ├── QuakeMarker.kt      自绘震中标记
+│   │   └── MapRoute.kt         页面 + 信息卡
 │   └── settings/               设置页（含检查更新入口）
 │
 ├── .github/workflows/
@@ -95,6 +101,7 @@ QuakeSense/
 └── docs/
     ├── update.json             ★ App 读取的更新清单（CI 自动回写，GitHub Pages 托管）
     ├── ARCHITECTURE.md         分层设计、数据流、为什么这么分层
+    ├── MAP.md                  ★ 震中地图：模块结构、坐标系、瓦片源、坑位
     ├── API-MAP.md              接口 ↔ 代码 ↔ 字段坑位 对照表
     ├── RELEASE.md              发版、签名、上架完整流程
     └── CHANGELOG.md            更新日志（CI 会读它生成 update.json 的 changelog）
@@ -116,6 +123,8 @@ QuakeSense/
 | 改时区/时间解析 | `core/common/TimeFormats.kt` | 列表时间、详情时间、通知时间 |
 | 改列表页 UI | `feature/list/EarthquakeListScreen.kt` | 只影响列表，不动数据 |
 | 改详情页字段 | `feature/detail/EarthquakeDetailScreen.kt` 的 `DetailContent` | 只影响详情页 |
+| 改地图视野/标记/信息卡 | `feature/map/`（详见 `docs/MAP.md` 第 5 节） | 只影响地图页；换瓦片源注意 GCJ-02 偏移 |
+| 改震中标记颜色 | `core/designsystem/Theme.kt` 的 `IntensityTierColors` | 列表徽标、详情、地图标记一起变（单一色阶来源） |
 | 改数据库表结构 | `core/database/QuakeDatabase.kt` | **必须 version+1 并写迁移**，否则老用户升级闪退 |
 | 加一个用户设置项 | `core/database/UserPreferences.kt`（Keys + UserSettings + setter）→ `feature/settings/SettingsScreen.kt` | 两处都要改，否则设置存了但不显示 |
 | 改更新判定规则（强制更新等） | `core/update/UpdateRules.kt` | 应用内更新行为；`UpdateRulesTest.kt` 要同步 |

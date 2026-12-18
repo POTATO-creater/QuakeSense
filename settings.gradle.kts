@@ -38,3 +38,4 @@ include(":feature:list")       // 地震列表
 include(":feature:detail")     // 地震详情
 include(":feature:eew")        // 紧急地震速报
 include(":feature:settings")   // 设置
+include(":feature:map")        // 震中地图（osmdroid，开源无 Key）

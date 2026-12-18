@@ -60,6 +60,7 @@ fun EarthquakeListRoute(
     viewModel: EarthquakeListViewModel,
     onItemClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -69,6 +70,7 @@ fun EarthquakeListRoute(
         onFilterChange = viewModel::setSourceFilter,
         onItemClick = onItemClick,
         onOpenSettings = onOpenSettings,
+        onOpenMap = onOpenMap,
         modifier = modifier,
     )
 }
@@ -81,6 +83,7 @@ fun EarthquakeListScreen(
     onFilterChange: (QuakeSource?) -> Unit,
     onItemClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -113,6 +116,11 @@ fun EarthquakeListScreen(
                     }
                 },
                 actions = {
+                    IconActionButton(
+                        icon = QuakeIcons.Location,
+                        contentDescription = "震中地图",
+                        onClick = onOpenMap,
+                    )
                     if (state.isRefreshing) {
                         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(

@@ -136,6 +136,7 @@ dependencies {
     implementation(project(":feature:detail"))
     implementation(project(":feature:eew"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:map"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

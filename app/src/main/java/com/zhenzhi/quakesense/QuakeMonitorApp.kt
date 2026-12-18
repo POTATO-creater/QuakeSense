@@ -8,15 +8,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.zhenzhi.quakesense.feature.detail.EarthquakeDetailRoute
 import com.zhenzhi.quakesense.feature.detail.EarthquakeDetailViewModel
 import com.zhenzhi.quakesense.feature.eew.EewAlertOverlay
 import com.zhenzhi.quakesense.feature.eew.EewService
 import com.zhenzhi.quakesense.feature.list.EarthquakeListRoute
 import com.zhenzhi.quakesense.feature.list.EarthquakeListViewModel
+import com.zhenzhi.quakesense.feature.map.MapRoute
+import com.zhenzhi.quakesense.feature.map.MapViewModel
 import com.zhenzhi.quakesense.feature.settings.SettingsRoute
 import com.zhenzhi.quakesense.feature.settings.SettingsViewModel
 
@@ -49,6 +53,7 @@ fun QuakeSenseApp(container: AppContainer) {
                         navController.navigate("${Route.DETAIL}/${Uri.encode(id)}")
                     },
                     onOpenSettings = { navController.navigate(Route.SETTINGS) },
+                    onOpenMap = { navController.navigate(Route.MAP) },
                 )
             }
 
@@ -63,6 +68,37 @@ fun QuakeSenseApp(container: AppContainer) {
                 EarthquakeDetailRoute(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
+                    // 带 id 跳转：地图页会自动定位到这一条并弹信息卡
+                    onOpenMap = { quakeId ->
+                        navController.navigate("${Route.MAP}?focus=${Uri.encode(quakeId)}")
+                    },
+                )
+            }
+
+            // ---------------- 震中地图 ----------------
+            composable(
+                route = "${Route.MAP}?focus={focus}",
+                arguments = listOf(
+                    navArgument("focus") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { backStackEntry ->
+                val focus = backStackEntry.arguments?.getString("focus")
+                val viewModel: MapViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { MapViewModel(container.repository) }
+                    },
+                )
+                MapRoute(
+                    viewModel = viewModel,
+                    focusedQuakeId = focus,
+                    onBack = { navController.popBackStack() },
+                    onItemClick = { id ->
+                        navController.navigate("${Route.DETAIL}/${Uri.encode(id)}")
+                    },
                 )
             }
 
@@ -99,4 +135,5 @@ object Route {
     const val LIST = "list"
     const val DETAIL = "detail"
     const val SETTINGS = "settings"
+    const val MAP = "map"
 }

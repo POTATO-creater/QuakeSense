@@ -20,6 +20,8 @@ kotlinxSerialization = "1.7.3"
 coroutines = "1.9.0"
 datastore = "1.1.1"
 
+osmdroid = "6.1.20"   # 最后稳定版；项目已归档，但 API 稳定、无 API Key 依赖
+
 junit = "4.13.2"
 androidxJunit = "1.2.1"
 espresso = "3.6.1"
@@ -58,6 +60,9 @@ okhttp-logging = { module = "com.squareup.okhttp3:logging-interceptor", version.
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+
+# --- 地图（震中分布，开源无 Key）---
+osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 
 # --- 测试 ---
 junit = { module = "junit:junit", version.ref = "junit" }

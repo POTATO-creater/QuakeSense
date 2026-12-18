@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -46,10 +47,16 @@ import com.zhenzhi.quakesense.core.network.model.Earthquake
 fun EarthquakeDetailRoute(
     viewModel: EarthquakeDetailViewModel,
     onBack: () -> Unit,
+    onOpenMap: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    EarthquakeDetailScreen(state = state, onBack = onBack, modifier = modifier)
+    EarthquakeDetailScreen(
+        state = state,
+        onBack = onBack,
+        onOpenMap = onOpenMap,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,6 +64,7 @@ fun EarthquakeDetailRoute(
 fun EarthquakeDetailScreen(
     state: EarthquakeDetailUiState,
     onBack: () -> Unit,
+    onOpenMap: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -94,6 +102,7 @@ fun EarthquakeDetailScreen(
 
             else -> DetailContent(
                 earthquake = state.earthquake,
+                onOpenMap = onOpenMap,
                 modifier = Modifier.padding(innerPadding),
             )
         }
@@ -101,7 +110,11 @@ fun EarthquakeDetailScreen(
 }
 
 @Composable
-private fun DetailContent(earthquake: Earthquake, modifier: Modifier = Modifier) {
+private fun DetailContent(
+    earthquake: Earthquake,
+    onOpenMap: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -149,6 +162,21 @@ private fun DetailContent(earthquake: Earthquake, modifier: Modifier = Modifier)
             )
             Divider()
             InfoRow("震中坐标", Formatters.coordinate(earthquake.latitude, earthquake.longitude), icon = QuakeIcons.Location)
+            if (earthquake.hasLocation) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { onOpenMap(earthquake.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = QuakeIcons.Location,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("在地图中查看震中")
+                }
+            }
         }
 
         Spacer(Modifier.height(12.dp))

@@ -239,6 +239,10 @@ data class SeismicIntensity(
 
 ## 8. 新增一个 feature 的完整步骤
 
+> 已完成的 `feature/map`（震中地图）就是这套流程的现成范例：它额外接入了外部库 osmdroid，
+> 通过 `MapConfig` 集中配置、`QuakeMapView` 用 `AndroidView` 桥接，feature 之间仍只靠导航参数通信。
+> 细节见 `docs/MAP.md`。
+
 以"津波预警页"为例：
 
 1. `settings.gradle.kts` 加 `include(":feature:tsunami")`
