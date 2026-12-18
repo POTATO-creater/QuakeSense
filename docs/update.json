@@ -1,17 +1,20 @@
 {
-  "versionCode": 3,
-  "versionName": "0.0.3",
+  "versionCode": 4,
+  "versionName": "0.0.4",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-17T14:20:00Z",
+  "publishedAt": "2026-12-18T10:10:19Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.3/QuakeSense-0.0.3.apk",
-  "sha256": "5817974d26f565bbf17a01737098ecec3f5b17c5c4701318dc1d75dd080a3a50",
-  "sizeBytes": 11853032,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.4/QuakeSense-0.0.4.apk",
+  "sha256": "86ee5f5cd8f14e7b6e5a16940efa250fcd3d63a99b6b8e4d8c09b8b24c1dc0c3",
+  "sizeBytes": 12362571,
   "changelog": [
-    "首个正式签名版本，包名改为 com.zhenzhi.quakesense",
-    "注意：与旧 .debug 内测包是两个独立应用，请卸载旧包后安装",
-    "沿用 v0.0.2 的数据解析修复与更新系统重构"
+    "震中地图：采用 osmdroid（开源、无需 API Key），在地图上展示全部带坐标的震中",
+    "自绘震中标记：颜色代表震度档位、半径代表震级，点击弹出信息卡并可跳转完整详情",
+    "两个入口：列表页顶栏定位针图标进入总览；详情页「在地图中查看震中」自动定位到该条",
+    "离线友好：瓦片缓存在应用私有目录，断网仍可查看已加载区域与全部震中点",
+    "低配适配：标记数量上限 500，瓦片由系统 LRU 回收，不额外申请存储权限",
+    "新增 `docs/MAP.md` 地图功能指引文档"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.3"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.4"
 }
