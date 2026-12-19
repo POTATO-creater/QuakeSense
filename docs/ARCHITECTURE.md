@@ -126,6 +126,21 @@ init {
 **关键点**：ViewModel 不把网络结果直接塞进 UI 状态。网络结果只写数据库，UI 只信数据库。
 这样「缓存」和「网络」永远只有一条渲染路径，不会出现"刷新后列表闪一下又变回去"的经典 bug。
 
+### 3.1 v0.1.3 读取层改动地图
+
+修复「按源筛选只剩一条」与「关闭源仍显示」，改动集中在这几处：
+
+| 文件 | 改动 | 影响 |
+|---|---|---|
+| `core/database/.../QuakeDatabase.kt` | DAO 新增 `observeBySource(source, limit)`（按源直查）、`deleteSourcesNotIn(sources)`（删非启用源缓存） | 表结构未变（version 仍为 1），无需 Room 迁移 |
+| `core/data/.../EarthquakeRepository.kt` | `observeEarthquakes()` 读取时按 `settings.sources` 过滤；新增 `observeBySource()`；`refresh()` 成功后清理已关闭源缓存；`isSourceEnabled()` 判定抽成顶层纯函数 | 列表、地图共用同一读取层，关闭源后两处即时隐藏；未知/损坏 source 不展示 |
+| `feature/list/.../EarthquakeListViewModel.kt` | `BySource` 筛选改用 `repository.observeBySource()`（绕开全局 limit 截断），其余模式仍用 `observeEarthquakes()` | 按源筛选能看到该源完整记录（如中国台网 50 条），不再受全球源条目挤占 |
+| `core/data/src/test/.../SourceVisibilityTest.kt` | 新增启用源可见性单测 | 锁定关闭源/未知源/损坏字符串不展示的行为 |
+
+**为什么按源筛选要单独查**：「全部」视图为控制内存只取最近 `deviceProfile.listLimit`（低端机 60 / 正常 200）条，
+6 个全球源条目多，会把 CENC/JMA 挤出截断线；按源筛选若仍从这已截断的结果里过滤，中国台网就只剩最新一条。
+直查该源（最多 50 条）绕开了截断，是正确的修复层级。
+
 ---
 
 ## 4. 震度模型：两套体系不能混算
