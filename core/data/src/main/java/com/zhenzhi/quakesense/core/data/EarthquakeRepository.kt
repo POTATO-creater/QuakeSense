@@ -13,8 +13,10 @@ import com.zhenzhi.quakesense.core.network.WolfxRemoteDataSource
 import com.zhenzhi.quakesense.core.network.model.Earthquake
 import com.zhenzhi.quakesense.core.network.model.EewAlert
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
+import com.zhenzhi.quakesense.core.network.model.ServerTime
 import com.zhenzhi.quakesense.core.network.model.SpecialReport
 import com.zhenzhi.quakesense.core.network.model.TsunamiStatus
+import com.zhenzhi.quakesense.core.network.model.UserLocation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -76,21 +78,24 @@ class EarthquakeRepository(
 
     /** 拉取单个数据源的列表（设置页里「测试连接」会用） */
     suspend fun refreshSource(source: QuakeSource): ApiResult<Int> = withContext(dispatchers.io) {
-        val result = when (source) {
-            QuakeSource.CENC -> remote.fetchCencEqList()
-            QuakeSource.JMA -> remote.fetchJmaEqList()
-            else -> return@withContext ApiResult.Failure(
-                com.zhenzhi.quakesense.core.common.ApiError.EMPTY,
-                "${source.displayName} 暂不支持地震列表",
-            )
-        }
-        when (result) {
-            is ApiResult.Success -> {
-                dao.upsertAll(result.data.map { it.toEntity() })
-                ApiResult.Success(result.data.size)
+        val items: List<Earthquake> = when (source) {
+            QuakeSource.CENC -> when (val r = remote.fetchCencEqList()) {
+                is ApiResult.Success -> r.data
+                is ApiResult.Failure -> return@withContext r
             }
-            is ApiResult.Failure -> result
+            QuakeSource.JMA -> when (val r = remote.fetchJmaEqList()) {
+                is ApiResult.Success -> r.data
+                is ApiResult.Failure -> return@withContext r
+            }
+            QuakeSource.SC, QuakeSource.FJ, QuakeSource.CQ ->
+                when (val r = remote.fetchLocalEewAsEarthquake(source)) {
+                    is ApiResult.Success -> listOfNotNull(r.data)
+                    is ApiResult.Failure -> return@withContext r
+                }
+            QuakeSource.UNKNOWN -> emptyList()
         }
+        dao.upsertAll(items.map { it.toEntity() })
+        ApiResult.Success(items.size)
     }
 
     suspend fun fetchJapanEew(): ApiResult<EewAlert?> = remote.fetchJmaEew()
@@ -100,6 +105,12 @@ class EarthquakeRepository(
     suspend fun fetchTsunami(): ApiResult<TsunamiStatus> = remote.fetchTsunami()
 
     suspend fun fetchSpecialReports(): ApiResult<List<SpecialReport>> = remote.fetchSpecialReports()
+
+    /** 用户粗略位置（IP 反查，非 GPS） */
+    suspend fun fetchUserLocation(): ApiResult<UserLocation> = remote.fetchUserLocation()
+
+    /** 服务器标准时间 */
+    suspend fun fetchServerTime(): ApiResult<ServerTime> = remote.fetchServerTime()
 
     /**
      * 系统内存紧张时调用：只删过期缓存，保留近期数据。

@@ -14,9 +14,11 @@
 | 日本气象厅 地震列表 | `GET https://api.wolfx.jp/jma_eqlist.json` | `WolfxApi.jmaEqList()` → `parseJmaEqList()` | 已用于列表页 |
 | 中国地震台网 预警 | `GET https://api.wolfx.jp/cenc_eew.json` | `WolfxApi.cencEew()` → `parseChinaEew()` | 已接入数据层 |
 | 日本气象厅 紧急地震速报 | `GET https://api.wolfx.jp/jma_eew.json` | `WolfxApi.jmaEew()` → `parseJmaEew()` | 已接入数据层 |
-| 四川省地震局 预警 | `GET https://api.wolfx.jp/sc_eew.json` | `WolfxApi.scEew()` → `parseChinaEew()` | 已接入数据层 |
-| 福建省地震局 预警 | `GET https://api.wolfx.jp/fj_eew.json` | `WolfxApi.fjEew()` → `parseChinaEew()` | 已接入数据层 |
-| 重庆市地震局 预警 | `GET https://api.wolfx.jp/cq_eew.json` | `WolfxApi.cqEew()` → `parseChinaEew()` | 已接入数据层 |
+| 四川省地震局 预警 | `GET https://api.wolfx.jp/sc_eew.json` | `WolfxApi.scEew()` → `parseChinaEew()` | 已接入，有预警时转成一条列表记录 |
+| 福建省地震局 预警 | `GET https://api.wolfx.jp/fj_eew.json` | `WolfxApi.fjEew()` → `parseChinaEew()` | 已接入，有预警时转成一条列表记录 |
+| 重庆市地震局 预警 | `GET https://api.wolfx.jp/cq_eew.json` | `WolfxApi.cqEew()` → `parseChinaEew()` | 已接入，有预警时转成一条列表记录 |
+| 用户粗略定位 | `GET https://api.wolfx.jp/geoip.php` | `WolfxApi.geoip()` → `parseGeoip()` | 已用于地图页，IP 粗定位非 GPS |
+| 服务器标准时间 | `GET https://api.wolfx.jp/ntp.json` | `WolfxApi.serverTime()` → `parseNtp()` | 已用于地图页标准时钟 |
 | 日本气象厅 津波 | `GET https://api.wolfx.jp/jma_tsunami.json` | `WolfxApi.jmaTsunami()` → `parseTsunami()` | 数据层就绪，UI 待做 |
 | 日本气象厅 特别情报 | `GET https://api.wolfx.jp/jma_special_eq.json` | `WolfxApi.jmaSpecialEq()` → `parseSpecialEq()` | 数据层就绪，UI 待做 |
 | 地震详细（含各地观测） | `GET https://api.wolfx.jp/jma_earthquake_detail.json` | 未接入 | v0.1 计划 |
@@ -147,3 +149,29 @@ obj.array("key")    // 不是数组 → null
 | 缓存 | 列表数据本地存 7 天，正常使用不会反复请求历史 |
 
 如果将来用户量上来（超过几百 DAU），应该做服务端代理而不是让客户端直连 —— 免费 API 撑不住。
+
+---
+
+## 6. 定位 / 标准时间 / 地方源转列表（v0.0.6 新增）
+
+### 6.1 定位 `geoip.php`
+
+- 不传 `ip` 参数即按**请求源 IP** 反查；也支持 `?ip=x.x.x.x` 指定。
+- 返回 `latitude` / `longitude`（**数字型**，可能是 null），以及 `city_zh` / `province_name_zh`。
+- ⚠️ **精度是城市级，不是 GPS**：实测国内 IP 定位到城市经纬度，可能有几公里偏差；境外 IP 通常只有国家级经纬度。UI 必须标注"IP 粗略定位"。
+- ⚠️ 经纬度是 WGS84；在地图上要用 [CoordTransform] 转 GCJ-02 才能与高德底图对齐。
+- 定位失败（返回 null 经纬度或网络失败）时地图优雅降级，只显示震中，不影响主功能。
+
+### 6.2 标准时间 `ntp.json`
+
+- 返回 `JST` / `CST` 两个嵌套对象（各有 `str` 文本 + `int` 数字），顶层 `timestamp` 是**毫秒** UNIX 时间戳。
+- 客户端用 `timestamp` 校准一次，之后靠 `SystemClock.elapsedRealtime()` 本地走秒，**不每帧请求网络**。
+- 断网时用最后一次校准值继续走；从未成功则退回设备本地时间并标注"未校准"。
+- 标准时钟（`ServerClock`）是独立 StateFlow，地图页单独 collect 到时间条，**不污染地震列表 state**，避免每秒 tick 触发 Marker 重建。
+
+### 6.3 地方台网源转列表
+
+- 官方只有 CENC/JMA 提供历史地震列表（`*_eqlist`）；四川/福建/重庆**只有预警**（`*_eew`）。
+- 为了让"全部数据源"在列表可见：有有效预警时经 `EewAlert.toEarthquake()` 转成一条记录（id 加 `eew:` 前缀避免撞车）；无预警时不显示。
+- 必须过滤训练报/取消报/空报（`shouldNotify`），否则会把演练当真地震。
+- 这三条与 CENC/JMA 共用同一份 Room 缓存，列表页/地图页筛选按 `QuakeSource` 生效。

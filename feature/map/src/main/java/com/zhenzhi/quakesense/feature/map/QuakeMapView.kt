@@ -11,6 +11,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.zhenzhi.quakesense.core.common.AppLog
 import com.zhenzhi.quakesense.core.common.DeviceProfile
 import com.zhenzhi.quakesense.core.network.model.Earthquake
+import com.zhenzhi.quakesense.core.network.model.UserLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.osmdroid.util.GeoPoint
@@ -37,6 +38,7 @@ import org.osmdroid.views.overlay.OverlayItem
 internal fun QuakeMapView(
     earthquakes: List<Earthquake>,
     focusedQuakeId: String?,
+    userLocation: UserLocation?,
     onMarkerClick: (Earthquake) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,21 +71,28 @@ internal fun QuakeMapView(
         }
     }
 
-    // 数据变化 → 重建 Marker 层。先移除旧的，避免多次进入页面时标记叠加。
+    // 数据/定位变化 → 重建 Marker 层。先移除旧的，避免多次进入页面时标记叠加。
     // 关键：Bitmap 生成在 IO 线程做，主线程只负责 addOverlay + invalidate。
-    LaunchedEffect(earthquakes) {
+    LaunchedEffect(earthquakes, userLocation) {
         // 只取最新的 N 个（列表本身按时间倒序），低端机更少
         val selected = earthquakes.take(maxMarkers)
 
         // 后台线程：坐标转换 + 自绘 Bitmap（这两步是卡顿主因）
         val items = withContext(Dispatchers.IO) {
-            selected.map { quake ->
+            val quakeItems = selected.map { quake ->
                 val lat = quake.latitude!!
                 val lon = quake.longitude!!
                 val (gLat, gLon) = CoordTransform.wgs84ToGcj02(lat, lon)
                 OverlayItem(quake.place, quake.id, GeoPoint(gLat, gLon))
                     .apply { setMarker(QuakeMarker.create(context, quake)) }
             }
+            // 用户位置：IP 粗定位结果，转 GCJ-02 后上图；snippet 用固定前缀标记，点击时跳过
+            val userItem = userLocation?.takeIf { it.hasCoordinate }?.let { loc ->
+                val (gLat, gLon) = CoordTransform.wgs84ToGcj02(loc.latitude!!, loc.longitude!!)
+                OverlayItem("我的位置（IP 粗略定位）", USER_MARKER_SNIPPET, GeoPoint(gLat, gLon))
+                    .apply { setMarker(QuakeMarker.createUserLocation(context)) }
+            }
+            if (userItem != null) quakeItems + userItem else quakeItems
         }
 
         // 主线程：替换 overlay
@@ -92,6 +101,8 @@ internal fun QuakeMapView(
             .forEach { mapView.overlays.remove(it) }
         val listener = object : ItemizedIconOverlay.OnItemGestureListener<OverlayItem> {
             override fun onItemSingleTapUp(index: Int, item: OverlayItem): Boolean {
+                // 定位点不触发详情
+                if (item.snippet == USER_MARKER_SNIPPET) return true
                 // snippet 里存的是地震 id，反查回领域对象后交给 Compose 层处理
                 selected.firstOrNull { it.id == item.snippet }?.let(onMarkerClick)
                 return true
@@ -100,7 +111,7 @@ internal fun QuakeMapView(
         }
         mapView.overlays.add(ItemizedIconOverlay(context, items, listener))
         mapView.invalidate()
-        AppLog.d("地图标记已更新：${items.size} 个震中（上限 $maxMarkers）")
+        AppLog.d("地图标记已更新：${items.size} 个（含定位点 ${if (userLocation?.hasCoordinate == true) 1 else 0}）")
     }
 
     // 从详情页跳进来时带 id：定位到该震中并自动弹出信息卡。
@@ -126,3 +137,5 @@ private const val DEFAULT_LAT = 32.0
 private const val DEFAULT_LON = 122.0
 private const val DEFAULT_ZOOM = 4.2
 private const val FOCUS_ZOOM = 7.0
+/** 用户定位点的 snippet 标记，避免与地震 id 混淆 */
+private const val USER_MARKER_SNIPPET = "__user_location__"

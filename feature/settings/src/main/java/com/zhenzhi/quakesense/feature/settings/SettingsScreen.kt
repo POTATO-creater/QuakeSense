@@ -133,19 +133,21 @@ fun SettingsScreen(
         ) {
             // ---------------- 数据源 ----------------
             SectionCard(title = "数据源", icon = QuakeIcons.Shield) {
-                SwitchRow(
-                    title = "中国地震台网",
-                    subtitle = "CENC · 烈度体系 · UTC+8",
-                    checked = QuakeSource.CENC in settings.sources,
-                    onCheckedChange = { onToggleSource(QuakeSource.CENC, it) },
+                Text(
+                    text = "勾选的台网会出现在地震列表与地图上。地方台网仅提供实时预警，有预警时才会显示一条记录。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(10.dp))
-                SwitchRow(
-                    title = "日本气象厅",
-                    subtitle = "JMA · 震度体系 · UTC+9",
-                    checked = QuakeSource.JMA in settings.sources,
-                    onCheckedChange = { onToggleSource(QuakeSource.JMA, it) },
-                )
+                Spacer(Modifier.height(12.dp))
+                DATA_SOURCE_OPTIONS.forEachIndexed { index, (source, subtitle) ->
+                    if (index > 0) Spacer(Modifier.height(10.dp))
+                    SwitchRow(
+                        title = source.displayName,
+                        subtitle = subtitle,
+                        checked = source in settings.sources,
+                        onCheckedChange = { onToggleSource(source, it) },
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -456,6 +458,15 @@ private fun UpdateSection(
             }
         }
     }
+
+/** 数据源开关的文案表：标题取 QuakeSource.displayName，副标题说明体系与能力 */
+private val DATA_SOURCE_OPTIONS: List<Pair<QuakeSource, String>> = listOf(
+    QuakeSource.CENC to "CENC · 历史列表 · 烈度体系 · UTC+8",
+    QuakeSource.JMA to "JMA · 历史列表 · 震度体系 · UTC+9",
+    QuakeSource.SC to "四川 · 仅实时预警 · UTC+8",
+    QuakeSource.FJ to "福建 · 仅实时预警 · UTC+8",
+    QuakeSource.CQ to "重庆 · 仅实时预警 · UTC+8",
+)
 
 @Composable
 private fun SwitchRow(

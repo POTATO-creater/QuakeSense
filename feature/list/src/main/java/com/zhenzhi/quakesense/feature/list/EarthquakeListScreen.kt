@@ -2,6 +2,7 @@ package com.zhenzhi.quakesense.feature.list
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -190,11 +192,21 @@ fun EarthquakeListScreen(
     }
 }
 
+/** 筛选 chip 的显示名：全部 + 五个台网，地方源用短名 */
+private val FILTER_SOURCES = listOf(
+    QuakeSource.CENC to "中国台网",
+    QuakeSource.JMA to "日本气象厅",
+    QuakeSource.SC to "四川",
+    QuakeSource.FJ to "福建",
+    QuakeSource.CQ to "重庆",
+)
+
 @Composable
 private fun SourceFilterRow(selected: QuakeSource?, onSelect: (QuakeSource?) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -203,16 +215,13 @@ private fun SourceFilterRow(selected: QuakeSource?, onSelect: (QuakeSource?) -> 
             onClick = { onSelect(null) },
             label = { Text("全部") },
         )
-        FilterChip(
-            selected = selected == QuakeSource.CENC,
-            onClick = { onSelect(QuakeSource.CENC) },
-            label = { Text("中国台网") },
-        )
-        FilterChip(
-            selected = selected == QuakeSource.JMA,
-            onClick = { onSelect(QuakeSource.JMA) },
-            label = { Text("日本气象厅") },
-        )
+        FILTER_SOURCES.forEach { (source, label) ->
+            FilterChip(
+                selected = selected == source,
+                onClick = { onSelect(source) },
+                label = { Text(label) },
+            )
+        }
     }
 }
 

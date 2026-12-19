@@ -50,4 +50,12 @@ interface WolfxApi {
     /** 日本气象厅 特别情报（南海海沟 / 北海道・三陆冲） */
     @GET("jma_special_eq.json")
     suspend fun jmaSpecialEq(): String
+
+    /** 用户粗略定位（按请求源 IP 反查，返回城市级经纬度） */
+    @GET("geoip.php")
+    suspend fun geoip(): String
+
+    /** 服务器标准时间（CST/JST/UNIX 毫秒时间戳） */
+    @GET("ntp.json")
+    suspend fun serverTime(): String
 }

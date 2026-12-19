@@ -90,4 +90,39 @@ internal object QuakeMarker {
         bitmapCache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
     }
+
+    /** 用户位置标记：蓝底 + 白色精度圈 + 中心点，明显区别于震中的震度色阶靶心 */
+    private var userBitmap: Bitmap? = null
+
+    fun createUserLocation(context: Context): Drawable {
+        userBitmap?.let { return BitmapDrawable(context.resources, it) }
+        val size = 44
+        val c = size / 2f
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // 半透明蓝色精度圈（IP 粗定位，圈越大表示越不精确）
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(50, 33, 150, 243) // #2196F3 蓝
+        canvas.drawCircle(c, c, 20f, paint)
+
+        // 实心蓝点
+        paint.color = Color.rgb(33, 150, 243)
+        canvas.drawCircle(c, c, 8f, paint)
+
+        // 白色描边，任何底图上都清晰
+        paint.style = Paint.Style.STROKE
+        paint.color = Color.WHITE
+        paint.strokeWidth = 2f
+        canvas.drawCircle(c, c, 8f, paint)
+
+        // 中心白点
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE
+        canvas.drawCircle(c, c, 2.5f, paint)
+
+        userBitmap = bitmap
+        return BitmapDrawable(context.resources, bitmap)
+    }
 }

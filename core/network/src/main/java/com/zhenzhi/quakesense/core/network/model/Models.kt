@@ -89,6 +89,28 @@ data class EewAlert(
 ) {
     /** 可以真正推送给用户的条件 */
     val shouldNotify: Boolean get() = !isTraining && !isCancel && place.isNotBlank() && place != "不明"
+
+    /**
+     * 预警转成列表条目（地方台网 SC/FJ/CQ 无历史列表接口，用当前预警在列表占一条）。
+     * id 加 `eew:` 前缀，避免与 CENC/JMA 列表的 `cenc:`/`jma:` 撞车。
+     */
+    fun toEarthquake(): Earthquake = Earthquake(
+        id = "eew:${source.name}:$eventId",
+        source = source,
+        eventId = eventId,
+        title = "地震预警",
+        place = place,
+        magnitudeRaw = magnitude?.toString().orEmpty(),
+        magnitudeValue = magnitude,
+        depthRaw = depth?.let { "${it.toInt()}km" }.orEmpty(),
+        intensity = maxIntensity,
+        latitude = latitude,
+        longitude = longitude,
+        originTime = originTime,
+        reportTime = announceTime ?: originTime,
+        info = "预警通道实时事件",
+        isReviewed = false,
+    )
 }
 
 data class EewArea(
@@ -153,3 +175,41 @@ data class SpecialReport(
 ) {
     val isCancelled: Boolean get() = status == "cancelled"
 }
+
+/**
+ * 用户粗略位置（geoip.php：按请求源 IP 反查，非 GPS 精确定位）。
+ *
+ * ⚠️ 精度是城市级：实测国内 IP 能定位到城市与经纬度，但可能有几公里偏差；
+ * 境外 IP 通常只有国家与州级经纬度。UI 上必须标注"IP 粗略定位"，
+ * 不能让用户误以为是 GPS 精确定位。
+ */
+data class UserLocation(
+    val ip: String,
+    val countryNameZh: String,
+    val provinceNameZh: String,
+    val cityZh: String,
+    val latitude: Double?,
+    val longitude: Double?,
+) {
+    val hasCoordinate: Boolean get() = latitude != null && longitude != null
+
+    /** 展示用：省 + 市，缺哪个就退到国家 */
+    val displayName: String
+        get() = listOf(provinceNameZh, cityZh).filter { it.isNotBlank() }.joinToString("")
+            .ifBlank { countryNameZh }
+}
+
+/**
+ * 服务器标准时间（ntp.json）。
+ *
+ * 用服务器返回的 UNIX 毫秒时间戳做基准，本地用 SystemClock 走秒，
+ * 避免每帧都请求网络。断网时用最后一次校准值继续走。
+ */
+data class ServerTime(
+    /** 服务器 UNIX 毫秒时间戳，用于校准本地时钟 */
+    val timestampMs: Long,
+    /** 中国标准时 UTC+8 文本，如 "2026-12-19 09:38:20" */
+    val cstText: String,
+    /** 日本标准时 UTC+9 文本 */
+    val jstText: String,
+)

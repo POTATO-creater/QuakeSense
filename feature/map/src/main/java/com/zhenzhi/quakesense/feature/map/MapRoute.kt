@@ -1,6 +1,7 @@
 package com.zhenzhi.quakesense.feature.map
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +44,7 @@ import com.zhenzhi.quakesense.core.designsystem.IconActionButton
 import com.zhenzhi.quakesense.core.designsystem.IntensityBadge
 import com.zhenzhi.quakesense.core.designsystem.QuakeIcons
 import com.zhenzhi.quakesense.core.network.model.Earthquake
+import com.zhenzhi.quakesense.core.network.model.UserLocation
 
 /**
  * 地图页入口（有状态）。
@@ -57,16 +60,22 @@ fun MapRoute(
     focusedQuakeId: String? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
+    // 时钟单独 collect：每秒只重组时间条，不触发地图 Marker 重建
+    val clock by viewModel.clock.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Earthquake?>(null) }
 
     MapScreen(
         state = state,
+        userLocation = userLocation,
+        clock = clock,
         selected = selected,
         focusedQuakeId = focusedQuakeId,
         onSelect = { selected = it },
         onDismiss = { selected = null },
         onBack = onBack,
         onItemClick = onItemClick,
+        onRecalibrateClock = viewModel::recalibrateClock,
         modifier = modifier,
     )
 }
@@ -75,12 +84,15 @@ fun MapRoute(
 @Composable
 internal fun MapScreen(
     state: MapUiState,
+    userLocation: UserLocation?,
+    clock: ClockState,
     selected: Earthquake?,
     focusedQuakeId: String?,
     onSelect: (Earthquake) -> Unit,
     onDismiss: () -> Unit,
     onBack: () -> Unit,
     onItemClick: (String) -> Unit,
+    onRecalibrateClock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -111,21 +123,28 @@ internal fun MapScreen(
             )
         },
     ) { innerPadding ->
-        Box(Modifier.padding(innerPadding).fillMaxSize()) {
-            if (state.isEmpty) {
-                EmptyState(
-                    title = "暂无可显示的震中",
-                    description = "当前缓存的记录没有有效经纬度，或还没有同步数据。请回到列表下拉刷新后重试。",
-                    illustration = { EmptyWaveIllustration() },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                QuakeMapView(
-                    earthquakes = state.earthquakes,
-                    focusedQuakeId = focusedQuakeId,
-                    onMarkerClick = onSelect,
-                    modifier = Modifier.fillMaxSize(),
-                )
+        Column(Modifier.padding(innerPadding).fillMaxSize()) {
+            // 标准时间条（每秒独立刷新，不影响地图）
+            StandardTimeBar(clock = clock, onRecalibrate = onRecalibrateClock)
+
+            Box(Modifier.fillMaxSize()) {
+                // 没有任何震中且也没有定位时，才显示空态；有定位时仍渲染地图让用户看到自己
+                if (state.isEmpty && userLocation?.hasCoordinate != true) {
+                    EmptyState(
+                        title = "暂无可显示的震中",
+                        description = "当前缓存的记录没有有效经纬度，或还没有同步数据。请回到列表下拉刷新后重试。",
+                        illustration = { EmptyWaveIllustration() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    QuakeMapView(
+                        earthquakes = state.earthquakes,
+                        focusedQuakeId = focusedQuakeId,
+                        userLocation = userLocation,
+                        onMarkerClick = onSelect,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -195,6 +214,48 @@ private fun QuakeInfoSheet(quake: Earthquake, onOpenDetail: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text("查看完整详情")
         }
+    }
+}
+
+/**
+ * 标准时间条：显示北京时间(CST)与日本时间(JST)，点一下重新校准。
+ * 数据来源 Wolfx ntp.json，服务器校准后本地走秒；断网时用最后校准值继续走。
+ */
+@Composable
+private fun StandardTimeBar(clock: ClockState, onRecalibrate: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .clickable(onClick = onRecalibrate)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = QuakeIcons.Clock,
+            contentDescription = "标准时间",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "北京时间 ${clock.cstTime}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = "${clock.cstDate} · 日本 ${clock.jstTime} · IP 定位精度有限",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = QuakeIcons.Refresh,
+            contentDescription = "重新校准时间",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

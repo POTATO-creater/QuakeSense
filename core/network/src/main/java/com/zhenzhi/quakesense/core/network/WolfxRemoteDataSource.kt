@@ -7,8 +7,10 @@ import com.zhenzhi.quakesense.core.common.AppLog
 import com.zhenzhi.quakesense.core.network.model.Earthquake
 import com.zhenzhi.quakesense.core.network.model.EewAlert
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
+import com.zhenzhi.quakesense.core.network.model.ServerTime
 import com.zhenzhi.quakesense.core.network.model.SpecialReport
 import com.zhenzhi.quakesense.core.network.model.TsunamiStatus
+import com.zhenzhi.quakesense.core.network.model.UserLocation
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
@@ -45,17 +47,25 @@ class WolfxRemoteDataSource(
             var successCount = 0
 
             for (source in sources) {
-                val result = when (source) {
-                    QuakeSource.CENC -> fetchCencEqList()
-                    QuakeSource.JMA -> fetchJmaEqList()
-                    else -> continue
-                }
-                when (result) {
-                    is ApiResult.Success -> {
-                        successCount++
-                        merged += result.data
+                when (source) {
+                    QuakeSource.CENC, QuakeSource.JMA -> {
+                        // 有历史列表接口，整批并入
+                        when (val result = if (source == QuakeSource.CENC) fetchCencEqList() else fetchJmaEqList()) {
+                            is ApiResult.Success -> { successCount++; merged += result.data }
+                            is ApiResult.Failure -> lastFailure = result
+                        }
                     }
-                    is ApiResult.Failure -> lastFailure = result
+                    QuakeSource.SC, QuakeSource.FJ, QuakeSource.CQ -> {
+                        // 地方台网只有预警：有有效预警就并入一条，无预警（null）也算成功但不加数据
+                        when (val result = fetchLocalEewAsEarthquake(source)) {
+                            is ApiResult.Success -> {
+                                successCount++
+                                result.data?.let { merged += it }
+                            }
+                            is ApiResult.Failure -> lastFailure = result
+                        }
+                    }
+                    QuakeSource.UNKNOWN -> continue
                 }
             }
 
@@ -85,6 +95,40 @@ class WolfxRemoteDataSource(
 
     suspend fun fetchSpecialReports(): ApiResult<List<SpecialReport>> =
         safeCall { parser.parseSpecialEq(api.jmaSpecialEq()) }
+
+    /** 用户粗略位置（IP 反查，非 GPS） */
+    suspend fun fetchUserLocation(): ApiResult<UserLocation> =
+        safeCall {
+            parser.parseGeoip(api.geoip())
+                ?: throw IllegalStateException("定位数据为空")
+        }
+
+    /** 服务器标准时间 */
+    suspend fun fetchServerTime(): ApiResult<ServerTime> =
+        safeCall {
+            parser.parseNtp(api.serverTime())
+                ?: throw IllegalStateException("标准时间数据为空")
+        }
+
+    /**
+     * 把地方台网当前预警转成一条地震列表条目。
+     *
+     * 官方只有 CENC/JMA 提供历史地震列表，四川/福建/重庆只提供预警（EEW）。
+     * 为了让「全部数据源」在列表里可见，取当前有效预警生成一条记录；
+     * 没有预警时返回 null（该源本地图/列表不显示，符合"无预警即无事件"语义）。
+     */
+    suspend fun fetchLocalEewAsEarthquake(source: QuakeSource): ApiResult<Earthquake?> =
+        safeCall {
+            val raw = when (source) {
+                QuakeSource.SC -> api.scEew()
+                QuakeSource.FJ -> api.fjEew()
+                QuakeSource.CQ -> api.cqEew()
+                else -> return@safeCall null
+            }
+            parser.parseChinaEew(raw, source)
+                ?.takeIf { it.shouldNotify }   // 过滤训练报/取消报/空报
+                ?.let { it.toEarthquake() }
+        }
 
     // ------------------------------------------------------------------
 

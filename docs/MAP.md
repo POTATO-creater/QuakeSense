@@ -15,6 +15,8 @@
 - 地图上每个震中是一个**自绘靶心圆**：颜色 = 震度档位，半径 = 震级。
 - 点击标记弹出信息卡（地点 / 震级 / 深度 / 坐标 / 来源），可一键跳转完整详情。
 - 断网时仍能看到**已缓存瓦片区域**和全部震中点（震中数据来自 Room，不依赖地图在线）。
+- **用户位置**（v0.0.6）：蓝色同心圆标记 = 我的位置。来自 `geoip.php` **IP 粗定位（城市级精度，非 GPS）**，点击不弹详情。定位失败时优雅降级只显示震中。
+- **标准时间条**（v0.0.6）：地图页顶部显示北京时间(CST)/日本时间(JST)，点一下可重新校准。数据来自 `ntp.json`，服务器校准后本地走秒。
 
 ---
 
@@ -27,19 +29,21 @@ feature/map/
     ├── MapConfig.kt        ★ osmdroid 全局配置：UA + 瓦片缓存目录 + 线程/缓存上限（必须在 new MapView 前调用）
     ├── AmapTileSource.kt   ★ 高德矢量瓦片源（境内可加载；替代默认 OSM）
     ├── CoordTransform.kt   ★ WGS84 → GCJ-02 坐标转换（上图前必调，防震中偏移）
-    ├── MapViewModel.kt     ★ 唯一状态源：从 Repository 取「有坐标」的地震，过滤空经纬度
+    ├── MapViewModel.kt     ★ 唯一状态源：地震列表 + 用户位置（经 Repository），持有 ServerClock
+    ├── ServerClock.kt      ★ 标准时钟：服务器校准 + 本地走秒，独立 StateFlow 每秒 tick
     ├── QuakeMapView.kt     ★ Compose ↔ osmdroid 桥接：AndroidView 包 MapView，管理 Marker/Overlay
-    ├── QuakeMarker.kt      自绘震中标记（Color 来自 designsystem 色阶，带 Bitmap LruCache）
-    └── MapRoute.kt         页面脚手架 + 信息卡 BottomSheet（无状态 Screen 便于 Preview/测试）
+    ├── QuakeMarker.kt      自绘震中标记 + 用户位置蓝点（带 Bitmap LruCache）
+    └── MapRoute.kt         页面脚手架 + 信息卡 BottomSheet + 标准时间条（无状态 Screen 便于 Preview/测试）
 ```
 
 各文件职责边界：
 
 - **MapConfig**：只管 osmdroid 的全局设置，调用一次即可，幂等。按设备分级收紧缓存与线程。
 - **AmapTileSource / CoordTransform**：高德瓦片 URL 拼装、坐标系换算。纯逻辑，可单测。
-- **MapViewModel**：不碰 View/地图 API，只输出 `MapUiState`。feature 不许直接依赖 Retrofit/Room。
+- **MapViewModel**：不碰 View/地图 API，只输出 `MapUiState` 与 `userLocation`。feature 不许直接依赖 Retrofit/Room。
+- **ServerClock**：标准时间独立状态，不并入 `MapUiState`——否则每秒 tick 会触发地图重组、 Marker 重建（v0.0.5 卡顿优化的硬边界）。
 - **QuakeMapView**：唯一认识 `org.osmdroid.*` 的地方。Compose 持有状态，这里只负责把状态翻译成地图 Overlay。
-- **MapRoute / MapScreen**：纯 Compose UI，Marker 点击通过回调把「选中了谁」交回上层，地图 View 本身不存业务状态。
+- **MapRoute / MapScreen**：纯 Compose UI。时间条单独 collect 时钟 state；Marker 点击通过回调把「选中了谁」交回上层，地图 View 本身不存业务状态。
 
 ---
 
@@ -77,17 +81,29 @@ feature/map/
 Room 缓存（Repository.observeEarthquakes）
         │  MapViewModel 过滤 hasLocation
         ▼
-  MapUiState.earthquakes
-        │  LaunchedEffect → 后台线程：WGS84→GCJ02 + 自绘 Marker(带缓存)
-        ▼
-  osmdroid MapView（AndroidView，高德瓦片）
-        │  点击 Marker → onMarkerClick(quake)
-        ▼
-  MapRoute.selected → ModalBottomSheet（信息卡）
-        │  「查看完整详情」→ onItemClick(id) → 详情页
+  MapUiState.earthquakes ─────────────┐
+                                      │  合并为 Overlay 列表
+  Repository.fetchUserLocation()      │  （震中标 + 定位蓝点）
+        │  IP 粗定位 → WGS84          │
+        ▼                             │
+  MapViewModel.userLocation ──────────┤
+                                      ▼
+                          osmdroid MapView（AndroidView，高德瓦片）
+                                      │  点击震中 Marker → onMarkerClick(quake)
+                                      ▼
+                          MapRoute.selected → ModalBottomSheet（信息卡）
+                                      │  「查看完整详情」→ onItemClick(id) → 详情页
+
+  Repository.fetchServerTime() → ServerClock（独立 StateFlow，每秒 tick）
+                                      │  单独 collect
+                                      ▼
+                          MapRoute.StandardTimeBar（CST/JST 标准时间）
 ```
 
-关键点：**地图和列表共用同一份 Repository 数据流**，不会出现「列表有、地图没有」的不一致。
+关键点：
+1. **地图和列表共用同一份 Repository 数据流**，不会出现「列表有、地图没有」的不一致。
+2. **标准时钟是独立状态**，时间条单独 collect，每秒 tick 不会触发地图 Marker 重建。
+3. **用户位置 IP 粗定位**失败时保持 null，地图只显示震中，主功能不受影响。
 
 ---
 
@@ -101,6 +117,10 @@ Room 缓存（Repository.observeEarthquakes）
 | 标记数量上限 | `QuakeMapView` 的 `maxMarkers` | 低配 120 / 正常 200；地图点太多会卡，别放大 |
 | 换瓦片源 | `AmapTileSource` 的 baseUrl / `getTileURLString` | ⚠️ 换源务必确认坐标系：高德/腾讯是 GCJ-02（已有 CoordTransform），OSM/天地图是 WGS84（需去掉转换） |
 | 缓存位置 / UA / 线程 | `MapConfig.configure()` | 必须在 `MapView` 构造前调用；UA 不能是默认值否则瓦片服务可能 403 |
+| 用户位置标记样式 | `QuakeMarker.createUserLocation()` | 蓝色同心圆，区别于震中靶心；snippet 固定前缀 `USER_MARKER_SNIPPET`，点击跳过 |
+| 用户位置数据来源 | `Repository.fetchUserLocation()` → `geoip.php` | IP 粗定位非 GPS；经纬度 WGS84 也要过 CoordTransform |
+| 标准时间校准间隔 / 走秒 | `ServerClock` | 校准走 ntp.json，之后本地走秒不联网；tick 状态独立，别并入 MapUiState |
+| 标准时间条样式 | `MapRoute.StandardTimeBar()` | 点一下重新校准；标注"IP 定位精度有限"避免误导 |
 
 **踩过的坑**：
 
@@ -119,6 +139,11 @@ Room 缓存（Repository.observeEarthquakes）
    否则震中偏移约 300~600m。境外点（JMA）原样返回。测试见 `CoordTransformTest`。
 7. **卡顿主因**：v0.0.4 每次数据刷新都在主线程给每条记录新建 Bitmap（最多 500 张）。
    v0.0.5 改为：数量封顶（120/200）+ Bitmap LruCache + 后台线程生成。
+8. **时钟不能污染地图 state**（v0.0.6）：标准时钟若并入 `MapUiState`，每秒 tick 会让 `QuakeMapView`
+   的 `LaunchedEffect(earthquakes)` 因为外层重组而反复执行、重建 Marker，重新引入卡顿。
+   所以时钟用独立 `ServerClock` StateFlow，时间条单独 collect。
+9. **定位精度措辞**（v0.0.6）：geoip 是城市级 IP 定位，UI 必须写"IP 定位精度有限"，
+   不能让用户误以为是 GPS 精确定位（尤其涉及安全类 App 的诚实性）。
 
 ---
 
@@ -126,6 +151,8 @@ Room 缓存（Repository.observeEarthquakes）
 
 - 只需要已有的 `INTERNET` / `ACCESS_NETWORK_STATE`。
 - **不需要** `WRITE_EXTERNAL_STORAGE`：瓦片缓存放应用私有 `cacheDir`，规避了 Android 10+ 存储权限限制。
+- **不需要** `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`：用户位置走 `geoip.php` 按 IP 反查，
+  不申请系统定位权限（也就没有运行时授权弹窗）。代价是精度只有城市级，且 VPN 下会定位到出口 IP 所在地。
 
 ---
 

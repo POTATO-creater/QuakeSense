@@ -44,6 +44,9 @@ internal fun JsonObject.double(key: String): Double? =
 internal fun JsonObject.int(key: String): Int? =
     string(key)?.trim()?.toIntOrNull()
 
+internal fun JsonObject.long(key: String): Long? =
+    string(key)?.trim()?.toLongOrNull()
+
 internal fun JsonObject.bool(key: String): Boolean? = when (string(key)?.trim()?.lowercase()) {
     "true", "1" -> true
     "false", "0" -> false

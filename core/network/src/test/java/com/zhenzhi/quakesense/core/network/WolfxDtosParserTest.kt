@@ -263,4 +263,75 @@ class WolfxDtosParserTest {
         assertEquals("VYSE50", reports[0].product)
         assertFalse(reports[0].isCancelled)
     }
+
+    // ==================================================================
+    // 定位（geoip.php）与标准时间（ntp.json）
+    // ==================================================================
+
+    @Test
+    fun `geoip 应解析出城市与经纬度`() {
+        val json = """
+            {"ip":"1.2.3.4","country_code":"CN","country_name_zh":"中国",
+             "province_name_zh":"江苏","city_zh":"南京","latitude":32.0589,"longitude":118.7738}
+        """.trimIndent()
+        val loc = parser.parseGeoip(json)!!
+        assertTrue(loc.hasCoordinate)
+        assertEquals("江苏南京", loc.displayName)
+        assertEquals(32.0589, loc.latitude!!, 0.0001)
+        assertEquals(118.7738, loc.longitude!!, 0.0001)
+    }
+
+    @Test
+    fun `geoip 经纬度为 null 时不应崩溃`() {
+        val json = """{"ip":"8.8.8.8","country_name_zh":"美国","latitude":null,"longitude":null}"""
+        val loc = parser.parseGeoip(json)!!
+        assertFalse(loc.hasCoordinate)
+        assertEquals("美国", loc.displayName)
+    }
+
+    @Test
+    fun `ntp 应解析出毫秒时间戳与两地时间`() {
+        val json = """
+            {"JST":{"str":"2026-12-19 10:38:20","int":20261219103820},
+             "CST":{"str":"2026-12-19 09:38:20","int":20261219093820},
+             "timestamp":1797644300558}
+        """.trimIndent()
+        val t = parser.parseNtp(json)!!
+        assertEquals(1797644300558L, t.timestampMs)
+        assertEquals("2026-12-19 09:38:20", t.cstText)
+        assertEquals("2026-12-19 10:38:20", t.jstText)
+    }
+
+    @Test
+    fun `ntp 缺时间戳返回 null`() {
+        assertNull(parser.parseNtp("{}"))
+    }
+
+    // ==================================================================
+    // 地方 EEW → 列表条目
+    // ==================================================================
+
+    @Test
+    fun `地方预警可转成带 eew 前缀的地震条目并过滤训练报`() {
+        val json = """
+            {"EventID":"SC202612190930","ReportTime":"2026-12-19 09:30:00",
+             "OriginTime":"2026-12-19 09:29:00","HypoCenter":"四川省宜宾市",
+             "Latitude":28.5,"Longitude":104.6,"Magnitude":5.1,"Depth":10.0,"MaxIntensity":6}
+        """.trimIndent()
+        val eew = parser.parseChinaEew(json, QuakeSource.SC)!!
+        assertTrue(eew.shouldNotify)
+        val quake = eew.toEarthquake()
+        assertTrue(quake.id.startsWith("eew:SC:"))
+        assertEquals(QuakeSource.SC, quake.source)
+        assertEquals(5.1, quake.magnitudeValue!!, 0.001)
+        assertEquals("四川省宜宾市", quake.place)
+        assertTrue(quake.hasLocation)
+
+        // 训练报不应进入列表
+        val training = parser.parseChinaEew(
+            json.replace("\"MaxIntensity\":6", "\"MaxIntensity\":6,\"isTraining\":true"),
+            QuakeSource.SC,
+        )!!
+        assertFalse(training.shouldNotify)
+    }
 }

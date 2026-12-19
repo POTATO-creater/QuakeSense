@@ -10,6 +10,8 @@ import com.zhenzhi.quakesense.core.network.model.QuakeSource
 import com.zhenzhi.quakesense.core.network.model.SpecialReport
 import com.zhenzhi.quakesense.core.network.model.TsunamiArea
 import com.zhenzhi.quakesense.core.network.model.TsunamiStatus
+import com.zhenzhi.quakesense.core.network.model.UserLocation
+import com.zhenzhi.quakesense.core.network.model.ServerTime
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
 import java.time.Instant
@@ -249,6 +251,42 @@ class WolfxDtosParser {
                 text = report.string("text").orEmpty(),
             )
         } ?: emptyList()
+    }
+
+    // ------------------------------------------------------------------
+    // 定位 / 标准时间
+    // ------------------------------------------------------------------
+
+    /**
+     * geoip.php：按请求源 IP 反查的粗略位置。
+     * 经纬度有时是 null（境外 IP 也可能给），安全取 null。
+     */
+    fun parseGeoip(raw: String): UserLocation? {
+        val root = asObject(raw) ?: return null
+        val ip = root.string("ip") ?: return null
+        return UserLocation(
+            ip = ip,
+            countryNameZh = root.string("country_name_zh").orEmpty(),
+            provinceNameZh = root.string("province_name_zh").orEmpty(),
+            cityZh = root.string("city_zh").orEmpty(),
+            // double() 内部走 string()：JsonPrimitive 数字的 content 就是数字文本，能正确解析
+            latitude = root.double("latitude")?.takeIf { it != 0.0 },
+            longitude = root.double("longitude")?.takeIf { it != 0.0 },
+        )
+    }
+
+    /**
+     * ntp.json：服务器标准时间。
+     * JST/CST 是 {"str": "...", "int": ...} 嵌套对象，timestamp 是顶层毫秒数。
+     */
+    fun parseNtp(raw: String): ServerTime? {
+        val root = asObject(raw) ?: return null
+        val timestamp = root.long("timestamp") ?: return null
+        return ServerTime(
+            timestampMs = timestamp,
+            cstText = root.obj("CST")?.string("str").orEmpty(),
+            jstText = root.obj("JST")?.string("str").orEmpty(),
+        )
     }
 
     // ------------------------------------------------------------------
