@@ -1,4 +1,4 @@
-# 震知 QuakeSense（v0.1.5 正式版）
+# 震知 QuakeSense（v0.1.6 正式版）
 
 [![CI](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml/badge.svg)](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml)
 
@@ -53,7 +53,7 @@ QuakeSense/
 ├── app/                        壳工程：只做组装，不写业务
 │   ├── AppContainer.kt         手动依赖注入容器（对象图全在这里）
 │   ├── MainActivity.kt         唯一 Activity，挂 Compose
-│   ├── QuakeSenseApp.kt      NavHost + 全局浮层挂载点
+│   ├── QuakeSenseApp.kt      NavHost + 全局底部栏 + 全局浮层挂载点
 │   ├── UpdatePromptDialog.kt   全局更新弹窗
 │   └── build.gradle.kts        签名、版本号、BuildConfig 注入
 │

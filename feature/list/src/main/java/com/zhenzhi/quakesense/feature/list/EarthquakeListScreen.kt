@@ -61,11 +61,6 @@ import com.zhenzhi.quakesense.core.network.model.QuakeSource
 fun EarthquakeListRoute(
     viewModel: EarthquakeListViewModel,
     onItemClick: (String) -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenMap: () -> Unit,
-    onOpenStations: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,15 +70,15 @@ fun EarthquakeListRoute(
         onFilterChange = viewModel::setSourceFilter,
         onNearbyFilterChange = viewModel::setNearbyFilter,
         onItemClick = onItemClick,
-        onOpenSettings = onOpenSettings,
-        onOpenMap = onOpenMap,
-        onOpenStations = onOpenStations,
-        onOpenHistory = onOpenHistory,
-        onOpenStats = onOpenStats,
         modifier = modifier,
     )
 }
 
+/**
+ * 首页列表。
+ * v0.1.6 起底部操作栏已提升到导航宿主（全局固定，所有页面共用），
+ * 首页只保留自己的顶栏、筛选行和列表内容。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EarthquakeListScreen(
@@ -92,11 +87,6 @@ fun EarthquakeListScreen(
     onFilterChange: (QuakeSource?) -> Unit,
     onNearbyFilterChange: (Int) -> Unit,
     onItemClick: (String) -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenMap: () -> Unit,
-    onOpenStations: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -131,17 +121,6 @@ fun EarthquakeListScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
-            )
-        },
-        bottomBar = {
-            HomeBottomBar(
-                isRefreshing = state.isRefreshing,
-                onOpenHistory = onOpenHistory,
-                onOpenStats = onOpenStats,
-                onOpenStations = onOpenStations,
-                onOpenMap = onOpenMap,
-                onRefresh = onRefresh,
-                onOpenSettings = onOpenSettings,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,

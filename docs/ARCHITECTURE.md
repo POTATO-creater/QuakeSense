@@ -171,8 +171,8 @@ init {
 
 | 文件/模块 | 改动 | 影响 / 注意 |
 |---|---|---|
-| `feature/list/HomeBottomBar.kt`（新增） | 首页底部 6 按钮一排（历史/统计/测站/地图/刷新/设置），带 navigationBarsPadding | 顶栏 actions 已移除；改入口只在 `EarthquakeListScreen` 的 bottomBar 一处 |
-| `feature/list/EarthquakeListScreen.kt` | 顶栏只留品牌+条数；Scaffold 挂 bottomBar | 需与 HomeBottomBar 回调参数保持一致 |
+| `feature/list/HomeBottomBar.kt`（v0.1.6 已迁移） | 首页底部 6 按钮一排（历史/统计/测站/地图/刷新/设置） | **v0.1.6 起该文件已删除，组件提升为 `core/designsystem/AppBottomBar.kt` 并挂在 `app/QuakeSenseApp.kt` 全局底部** |
+| `feature/list/EarthquakeListScreen.kt` | 顶栏只留品牌+条数；v0.1.6 移除 bottomBar 与导航回调，只留列表自身 | 底部入口统一走全局 AppBottomBar |
 | `feature/list/EarthquakeListViewModel.kt` | 筛选/距离计算 `.flowOn(Dispatchers.Default)` | 状态更新仍写 StateFlow，线程安全 |
 | `feature/settings/AppearanceSection.kt`（新增） | 外观分组抽出；深浅模式/强调色用 `FlowRow` 自动换行 | 解决窄屏紫罗兰被裁切 |
 | `feature/settings/WatchAreaSection.kt`（新增） | 关注区域分组抽出；城市搜索框 + FlowRow；默认只展示 20 个 | 搜索过滤用 `filterPresetCities` 纯函数 |
@@ -187,6 +187,18 @@ init {
 
 **性能改动守住的边界**：Room 查询仍在 Room 自己的执行器上；`flowOn(IO)` 只改变下游转换所在线程；
 `distinctUntilChanged` 只比较数据内容，不会漏掉真正的数据变化。
+
+### 3.4 v0.1.6 全局底部栏改动地图
+
+| 文件/模块 | 改动 | 影响 / 注意 |
+|---|---|---|
+| `core/designsystem/AppBottomBar.kt`（新增） | 定义 `BottomBarTab` 枚举（6 项）与 `AppBottomBar(selectedTab, isRefreshing, onTabClick)`；选中项用 primary 高亮并带 selected 语义 | 原 `feature/list/HomeBottomBar.kt` 已删除；新增入口只改这个枚举 |
+| `app/QuakeMonitorApp.kt` | 根布局改为 `Column { Box(weight 1f){ NavHost } ; AppBottomBar }`；列表 ViewModel 提升到根；`bottomTabForRoute()` 推导高亮项；`navigateToTopLevel()` 收拢返回栈；内容区 `consumeWindowInsets(navigationBars)` 避免页面重复留白 | 底部栏在 NavHost 外，切页不重建；`Route` 常量仍在此文件 |
+| `feature/list/EarthquakeListScreen.kt` | 删除 bottomBar 及 5 个导航回调参数，`EarthquakeListRoute` 只保留 `onItemClick` | 底部栏回调统一由 app 层接 |
+| `app/src/test/.../BottomTabRoutingTest.kt`（新增） | 路由→高亮 tab 纯函数单测 | 改路由名时同步改 `bottomTabForRoute` |
+
+**底部栏边界**：底部栏只负责展示与回调，不认识导航与业务；所有导航、刷新动作在 `QuakeSenseApp` 的 `onTabClick` 一处分发。
+页面自己的 Scaffold 不再放任何 bottomBar。
 
 ---
 
