@@ -1,23 +1,50 @@
 package com.zhenzhi.quakesense.core.update
 
+import com.zhenzhi.quakesense.core.database.UpdateSourceMode
+
 /**
  * 更新 URL 的纯函数集合 —— 不碰网络、不碰 Context，可直接单测。
  *
- * 负责两件事：
- *  1. 两级更新源：用户在设置里填的地址优先，没填就用编译期注入的 BuildConfig 地址。
- *     这样换清单地址不用重新打包，Pages 地址连不上时也能手动救回来。
- *  2. 下载加速代理：把 GitHub Release 直链前面拼上 gh-proxy 之类的镜像前缀。
- *     前缀为空就直连，前缀非法（不是 http/https）就忽略，防止被诱导到 file:// 之类的协议。
+ * 更新源三档（v0.1.1）：
+ *  - DIRECT  GitHub 直连：清单用编译期注入的 Pages 地址，下载用 Release 直链；
+ *  - GHPROXY 加速：清单改用 raw.githubusercontent.com、下载仍用 Release 地址，
+ *    两者都拼 `https://gh-proxy.com/` 前缀（实测 gh-proxy 不支持 *.github.io，所以清单不能走 Pages）；
+ *  - CUSTOM  自定义：用户填的清单地址优先，没填/非法回退内置 Pages 地址；下载前缀也由用户填。
+ *
+ * 另含下载加速代理拼接：[applyProxy] 把镜像前缀拼到 APK 直链前，前缀非法则忽略，
+ * 防止被诱导到 file:// 之类的协议。
  */
 object UpdateUrls {
 
+    /** 内置的 GHPROXY 加速前缀（实测 2026-12-19 可访问 raw 与 Release） */
+    const val GHPROXY_PREFIX = "https://gh-proxy.com/"
+
     /**
-     * 解析实际要请求的 update.json 地址。
-     * 用户自定义地址必须是合法的 http(s) URL 才会被采纳。
+     * 按档位解析实际要请求的 update.json 地址。
+     * @param builtIn    编译期注入的 Pages 清单地址（DIRECT 用）
+     * @param rawBuiltIn 编译期注入的 raw.githubusercontent.com 清单地址（GHPROXY 用）
+     * @param custom     CUSTOM 档用户填写的地址
      */
-    fun resolveManifestUrl(custom: String, builtIn: String): String {
-        val candidate = custom.trim()
-        return if (isHttpUrl(candidate)) candidate else builtIn
+    fun resolveManifestUrl(
+        mode: UpdateSourceMode,
+        builtIn: String,
+        rawBuiltIn: String,
+        custom: String,
+    ): String = when (mode) {
+        UpdateSourceMode.DIRECT -> builtIn
+        UpdateSourceMode.GHPROXY ->
+            applyProxy(rawBuiltIn.ifBlank { builtIn }, GHPROXY_PREFIX)
+        UpdateSourceMode.CUSTOM -> {
+            val candidate = custom.trim()
+            if (isHttpUrl(candidate)) candidate else builtIn
+        }
+    }
+
+    /** 按档位解析下载加速代理前缀；返回空串表示直连 */
+    fun resolveProxyPrefix(mode: UpdateSourceMode, customPrefix: String): String = when (mode) {
+        UpdateSourceMode.DIRECT -> ""
+        UpdateSourceMode.GHPROXY -> GHPROXY_PREFIX
+        UpdateSourceMode.CUSTOM -> customPrefix.trim()
     }
 
     /**

@@ -162,14 +162,17 @@ App 下次检查就会强制用户升级。
 
 ### 3.1 用户端如何改更新源（无需重装 App）
 
-设置页 →「版本更新」卡片底部有「更新源设置」，两个输入框：
+设置页 →「版本更新」卡片底部有「更新源设置」，三档单选：
 
-| 输入项 | 作用 | 留空时 |
+| 档位 | 清单地址 | APK 下载 |
 |---|---|---|
-| 更新清单地址（update.json） | 改用自建/镜像清单，例如 Gitee 镜像 | 用编译期内置的 `https://<owner>.github.io/<repo>/update.json`（GitHub Pages） |
-| 下载加速代理前缀 | APK 下载走 gh-proxy 之类镜像，如 `https://gh-proxy.com/` | 直连 GitHub 官方直链 |
+| GitHub 直连（默认） | 编译期内置 Pages：`https://<owner>.github.io/<repo>/update.json` | GitHub Release 直链 |
+| GHPROXY 加速 | `https://gh-proxy.com/` + `raw.githubusercontent.com/<owner>/<repo>/main/docs/update.json`（gh-proxy 不支持 `*.github.io`，所以清单走 raw） | `https://gh-proxy.com/` + Release 直链；检查失败自动回退直连重试一次 |
+| 自定义 | 用户填写的 update.json 地址（非法/留空回退内置 Pages） | 用户填写的加速代理前缀，留空直连 |
 
-两者都存 DataStore，点「保存更新源」生效，「恢复默认」清空。
+前两档一键切换；自定义档才展开两个输入框（清单地址 + 下载加速代理前缀），存 DataStore，
+点「保存」生效（并自动切到自定义档），「恢复直连默认」清空并切回 GitHub 直连。
+老版本填过自定义地址或代理前缀的用户，升级后自动归到「自定义」档。
 清单里的 `apkUrl` 始终是官方直链，加速前缀只在下载那一刻拼上去 —— 所以换代理不用重新发版，
 也不会出现"清单写死了失效代理、所有用户都下不动"的问题。
 

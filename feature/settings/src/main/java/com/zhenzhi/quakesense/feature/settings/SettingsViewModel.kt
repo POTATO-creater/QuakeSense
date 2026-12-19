@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.data.EarthquakeRepository
 import com.zhenzhi.quakesense.core.database.ThemeMode
+import com.zhenzhi.quakesense.core.database.UpdateSourceMode
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.UserSettings
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
@@ -74,9 +75,17 @@ class SettingsViewModel(
     /** 当前实际生效的清单地址（设置页展示用） */
     fun effectiveUpdateUrl(): String = updateManager.resolveManifestUrl(settings.value)
 
+    /** 切换更新源档位（GitHub 直连 / GHPROXY 加速 / 自定义） */
+    fun setUpdateSourceMode(mode: UpdateSourceMode) {
+        viewModelScope.launch { preferences.setUpdateSourceMode(mode) }
+    }
+
     /** 保存用户自定义的更新源地址；传空串恢复内置地址 */
     fun setCustomUpdateUrl(url: String) {
-        viewModelScope.launch { preferences.setCustomUpdateUrl(url) }
+        viewModelScope.launch {
+            preferences.setCustomUpdateUrl(url)
+            preferences.setUpdateSourceMode(UpdateSourceMode.CUSTOM)
+        }
     }
 
     /** 保存下载加速代理前缀；传空串恢复直连 */

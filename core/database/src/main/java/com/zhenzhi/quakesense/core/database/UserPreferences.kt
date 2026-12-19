@@ -19,6 +19,28 @@ import java.io.IOException
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /**
+ * 更新源档位（v0.1.1）。
+ *
+ * - [DIRECT]  GitHub 直连：Pages 清单 + Release 直链下载
+ * - [GHPROXY] GHPROXY 加速：清单走 raw.githubusercontent.com、下载走 github.com，
+ *             两者都拼 https://gh-proxy.com/ 前缀（实测 gh-proxy 不支持 github.io 域名）
+ * - [CUSTOM]  自定义：用户自行填清单地址与下载代理前缀
+ */
+enum class UpdateSourceMode(
+    val label: String,
+    val description: String,
+) {
+    DIRECT("GitHub 直连", "直接从 GitHub Pages 读取清单、从 GitHub Release 下载安装包"),
+    GHPROXY("GHPROXY 加速", "经 gh-proxy.com 镜像读取清单与下载安装包，GitHub 直连慢时可选"),
+    CUSTOM("自定义", "自行填写更新清单地址与下载加速代理前缀");
+
+    companion object {
+        fun fromKey(key: String?): UpdateSourceMode =
+            entries.firstOrNull { it.name == key } ?: DIRECT
+    }
+}
+
+/**
  * 新装用户默认开启的台网。
  *
  * 说明：地方源 SC/FJ/CQ 只有实时预警、没有历史列表，默认开启会在列表里产生
@@ -52,6 +74,26 @@ internal fun mergeSourcesForMigration(stored: Set<String>?): Set<QuakeSource> {
     return existing + GLOBAL_SOURCES
 }
 
+/**
+ * 解析更新源档位（纯函数，便于单测）：
+ * - 存了合法档位 → 用它；
+ * - 没存（从 v0.1.0 及之前升级）→ 之前填过自定义地址或代理前缀的归到 CUSTOM，否则 DIRECT。
+ */
+internal fun resolveUpdateSourceMode(
+    stored: String?,
+    customUrl: String,
+    proxyPrefix: String,
+): UpdateSourceMode {
+    if (!stored.isNullOrBlank()) {
+        return runCatching { UpdateSourceMode.valueOf(stored) }.getOrDefault(UpdateSourceMode.DIRECT)
+    }
+    return if (customUrl.isNotBlank() || proxyPrefix.isNotBlank()) {
+        UpdateSourceMode.CUSTOM
+    } else {
+        UpdateSourceMode.DIRECT
+    }
+}
+
 /** 用户设置的内存快照。UI 直接读它，不直接读 DataStore。 */
 data class UserSettings(
     /** 想知道哪些台网的地震（默认含中日 + 4 个全球源） */
@@ -66,9 +108,11 @@ data class UserSettings(
     /** 用户点了「跳过此版本」的 versionCode，为 0 表示没跳过任何版本 */
     val skippedUpdateVersionCode: Int = 0,
     val lastUpdateCheckAt: Long = 0L,
+    /** 更新源档位：GitHub 直连 / GHPROXY 加速 / 自定义 */
+    val updateSourceMode: UpdateSourceMode = UpdateSourceMode.DIRECT,
     /**
      * 用户自定义的 update.json 地址。留空表示用编译期内置的 [DEFAULT_UPDATE_URL]。
-     * 好处：换清单地址（如 raw 被墙时切自建镜像）不用重新编译 APK。
+     * 仅在 [updateSourceMode] 为 CUSTOM 时生效。
      */
     val customUpdateUrl: String = "",
     /**
@@ -104,6 +148,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SKIPPED_UPDATE_VERSION_CODE = intPreferencesKey("skipped_update_version_code")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
+        val UPDATE_SOURCE_MODE = stringPreferencesKey("update_source_mode")
         val CUSTOM_UPDATE_URL = stringPreferencesKey("custom_update_url")
         val UPDATE_PROXY_PREFIX = stringPreferencesKey("update_proxy_prefix")
         val LOCATION_MODE = stringPreferencesKey("location_mode")
@@ -138,6 +183,11 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
                 .getOrDefault(ThemeMode.SYSTEM),
             skippedUpdateVersionCode = this[Keys.SKIPPED_UPDATE_VERSION_CODE] ?: 0,
             lastUpdateCheckAt = this[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
+            updateSourceMode = resolveUpdateSourceMode(
+                stored = this[Keys.UPDATE_SOURCE_MODE],
+                customUrl = this[Keys.CUSTOM_UPDATE_URL] ?: "",
+                proxyPrefix = this[Keys.UPDATE_PROXY_PREFIX] ?: "",
+            ),
             customUpdateUrl = this[Keys.CUSTOM_UPDATE_URL] ?: "",
             updateProxyPrefix = this[Keys.UPDATE_PROXY_PREFIX] ?: "",
             locationMode = LocationMode.fromKey(this[Keys.LOCATION_MODE]),
@@ -184,6 +234,10 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setLastUpdateCheckAt(timestamp: Long) =
         edit { it[Keys.LAST_UPDATE_CHECK_AT] = timestamp }
+
+    /** 设置更新源档位（GitHub 直连 / GHPROXY 加速 / 自定义） */
+    suspend fun setUpdateSourceMode(mode: UpdateSourceMode) =
+        edit { it[Keys.UPDATE_SOURCE_MODE] = mode.name }
 
     /** 用户自定义的更新清单地址；传空串即恢复使用编译期内置地址 */
     suspend fun setCustomUpdateUrl(url: String) =

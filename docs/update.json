@@ -1,19 +1,18 @@
 {
-  "versionCode": 10,
-  "versionName": "0.1.0",
+  "versionCode": 11,
+  "versionName": "0.1.1",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T08:58:45Z",
+  "publishedAt": "2026-12-19T09:36:43Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.0/QuakeSense-0.1.0.apk",
-  "sha256": "5fc95e4cba89c8cf53e3a860c37f8e889a6d437deaee4c0222788751b909f1f9",
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.1/QuakeSense-0.1.1.apk",
+  "sha256": "97d698c019678552032abe71f3d733861726548a005cf1c61034e519c1f93d75",
   "sizeBytes": 12443783,
   "changelog": [
-    "隐私政策页：设置 → 关于 → 隐私政策，说明数据收集、权限用途与第三方数据源",
-    "修复 USGS 烈度显示为空：新增 MMI 独立体系，优先 mmi、回退 cdi",
-    "USGS 改用「时光机」查询：近 30 天内服务端按时间倒序只返回最近 50 条，刷新更快",
-    "USGS 地名离线词典翻译为中文，零额外网络请求",
-    "所有请求合并并发拉取，刷新耗时取决于最慢的一路"
+    "更新源改为三档单选：GitHub 直连 / GHPROXY 加速 / 自定义",
+    "GHPROXY 加速：经 gh-proxy.com 加速读取清单与下载安装包，失败自动回退直连重试",
+    "自定义档：自行填写更新清单地址与下载加速代理前缀",
+    "老用户填过自定义地址或代理前缀的自动归到自定义档"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.0"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.1"
 }

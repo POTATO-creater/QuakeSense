@@ -26,6 +26,8 @@ val ghOwner = providers.gradleProperty("quakemonitor.github.owner").getOrElse("Y
 val ghRepo = providers.gradleProperty("quakemonitor.github.repo").getOrElse("QuakeSense")
 val ghRepoSlug = "$ghOwner/$ghRepo"
 val updateJsonUrl = "https://${ghOwner}.github.io/$ghRepo/update.json"
+// GHPROXY 加速档的清单地址：gh-proxy 不支持 *.github.io，必须走 raw.githubusercontent.com
+val updateRawUrl = "https://raw.githubusercontent.com/$ghRepoSlug/main/docs/update.json"
 
 // ============================================================================
 // 签名配置：优先读环境变量（CI），其次读 keystore.properties（本地），都没有就用 debug 签名
@@ -68,6 +70,7 @@ android {
         resourceConfigurations += listOf("zh", "ja", "en")
 
         buildConfigField("String", "UPDATE_JSON_URL", "\"$updateJsonUrl\"")
+        buildConfigField("String", "UPDATE_RAW_URL", "\"$updateRawUrl\"")
         buildConfigField("String", "GITHUB_REPO", "\"$ghRepoSlug\"")
         buildConfigField("long", "BUILD_TIME_MS", "${System.currentTimeMillis()}L")
     }

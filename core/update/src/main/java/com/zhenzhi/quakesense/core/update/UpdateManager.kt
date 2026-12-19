@@ -2,6 +2,7 @@ package com.zhenzhi.quakesense.core.update
 
 import android.content.Context
 import com.zhenzhi.quakesense.core.common.AppLog
+import com.zhenzhi.quakesense.core.database.UpdateSourceMode
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.UserSettings
 import kotlinx.coroutines.CoroutineScope
@@ -32,8 +33,8 @@ sealed interface UpdateUiState {
  *  - [checkManually]  设置页「检查更新」，无论结果都反馈
  *  - [downloadAndInstall] 用户点「立即更新」
  *
- * 更新源两级：设置里填的地址 [UserSettings.customUpdateUrl] 优先，
- * 没填则用编译期注入的 [builtInManifestUrl]（BuildConfig）。换清单地址不用重新打包。
+ * 更新源三档（[UserSettings.updateSourceMode]）：GitHub 直连 / GHPROXY 加速 / 自定义，
+ * 具体解析规则见 [UpdateUrls]。GHPROXY 检查失败时会自动回退直连再试一次。
  */
 class UpdateManager(
     private val context: Context,
@@ -44,6 +45,8 @@ class UpdateManager(
     private val builtInManifestUrl: String,
     private val currentVersionCode: Int,
     val currentVersionName: String,
+    /** 编译期注入的 raw.githubusercontent.com 清单地址，GHPROXY 加速档使用 */
+    private val builtInRawManifestUrl: String = "",
 ) {
 
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
@@ -53,7 +56,12 @@ class UpdateManager(
 
     /** 当前实际使用的清单地址（设置页展示用） */
     fun resolveManifestUrl(settings: UserSettings): String =
-        UpdateUrls.resolveManifestUrl(settings.customUpdateUrl, builtInManifestUrl)
+        UpdateUrls.resolveManifestUrl(
+            mode = settings.updateSourceMode,
+            builtIn = builtInManifestUrl,
+            rawBuiltIn = builtInRawManifestUrl,
+            custom = settings.customUpdateUrl,
+        )
 
     /**
      * 启动时静默检查。
@@ -80,7 +88,12 @@ class UpdateManager(
     private suspend fun runCheck(isManual: Boolean, settings: UserSettings) {
         _state.value = UpdateUiState.Checking
         val manifestUrl = resolveManifestUrl(settings)
-        val result = checker.check(manifestUrl, currentVersionCode)
+        var result = checker.check(manifestUrl, currentVersionCode)
+        // GHPROXY 镜像偶发不可用时自动回退 GitHub 直连，避免用户以为「没有新版本」
+        if (result is UpdateCheckResult.Failed && settings.updateSourceMode == UpdateSourceMode.GHPROXY) {
+            AppLog.w("GHPROXY 检查更新失败（${result.message}），回退 GitHub 直连重试")
+            result = checker.check(builtInManifestUrl, currentVersionCode)
+        }
         preferences.setLastUpdateCheckAt(System.currentTimeMillis())
 
         when (result) {
@@ -139,7 +152,11 @@ class UpdateManager(
      */
     fun downloadAndInstall(manifest: UpdateManifest) {
         scope.launch {
-            val proxyPrefix = preferences.settings.first().updateProxyPrefix
+            val settings = preferences.settings.first()
+            val proxyPrefix = UpdateUrls.resolveProxyPrefix(
+                settings.updateSourceMode,
+                settings.updateProxyPrefix,
+            )
             _state.value = UpdateUiState.Downloading(0)
             when (val result = downloader.download(manifest, proxyPrefix) { percent ->
                 _state.value = UpdateUiState.Downloading(percent)

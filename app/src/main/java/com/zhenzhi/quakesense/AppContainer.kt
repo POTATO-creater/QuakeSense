@@ -107,6 +107,7 @@ class AppContainer(private val context: Context) {
         builtInManifestUrl = BuildConfig.UPDATE_JSON_URL,
         currentVersionCode = appVersion.first,
         currentVersionName = appVersion.second,
+        builtInRawManifestUrl = BuildConfig.UPDATE_RAW_URL,
     )
 
     private fun readAppVersion(): Pair<Int, String> = runCatching {

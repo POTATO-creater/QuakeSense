@@ -196,7 +196,7 @@ data class SeismicIntensity(
   启动 / 手动点检查
       │
       ▼
-  UpdateUrls.resolveManifestUrl(用户自定义, BuildConfig 内置)   ← 两级更新源
+  UpdateUrls.resolveManifestUrl(档位, BuildConfig Pages, BuildConfig raw, 自定义) ← 三档更新源
       │
       ▼
   UpdateChecker ── GET update.json（no-cache + 时间戳）
@@ -210,7 +210,7 @@ data class SeismicIntensity(
       ▼
   UpdateManager（StateFlow 状态机）
       ├─ Downloading  → ApkDownloader
-      │     ├─ UpdateUrls.applyProxy(apkUrl, 用户填的代理前缀)  ← 可选国内加速
+      │     ├─ UpdateUrls.resolveProxyPrefix(档位, 自定义前缀) + applyProxy  ← 可选国内加速
       │     ├─ 下载循环每批 ensureActive()                     ← 响应协程取消
       │     └─ ApkVerifier：大小快筛 + SHA-256 双重校验
       ├─ ReadyToInstall → ApkInstaller（FileProvider + ACTION_VIEW）
@@ -220,12 +220,13 @@ data class SeismicIntensity(
 
 设计要点：
 
-- **两级更新源**（[UpdateUrls.resolveManifestUrl]）：用户在设置页填的地址优先，没填用编译期
-  `BuildConfig.UPDATE_JSON_URL`（默认 GitHub Pages：`https://<owner>.github.io/<repo>/update.json`）。
-  换清单地址（Pages 连不上时切自建镜像）不用重新打包。
-- **下载加速前缀**（[UpdateUrls.applyProxy]）：设置页可填 `https://gh-proxy.com/` 之类前缀，
-  下载 APK 时才拼到官方直链前；清单里的 `apkUrl` 始终是官方直链，所以换代理不影响清单。
-  前缀为空即直连，非法协议（file/javascript）被忽略。
+- **三档更新源**（[UpdateUrls.resolveManifestUrl]）：GitHub 直连（Pages 清单 + Release 直链）/
+  GHPROXY 加速（`gh-proxy.com` 前缀包住 raw 清单与 Release 下载；gh-proxy 不支持 `*.github.io`，
+  所以清单走 raw.githubusercontent.com；检查失败自动回退直连重试一次）/ 自定义（用户填的清单地址优先，
+  非法或留空回退内置 Pages）。
+- **下载加速前缀**（[UpdateUrls.resolveProxyPrefix] + [UpdateUrls.applyProxy]）：直连为空、GHPROXY
+  用内置 `https://gh-proxy.com/`、自定义用用户填的前缀；下载 APK 时才拼到官方直链前；清单里的
+  `apkUrl` 始终是官方直链，所以换代理不影响清单。前缀为空即直连，非法协议（file/javascript）被忽略。
 - **双重校验**（[ApkVerifier]）：先比对大小（误差 >1% 判失败，挡住"下到 404 网页当 APK"），
   再校验 SHA-256（挡住大小碰巧相同的损坏/篡改包）。任一不过就删包重下。
 - **协程取消**：OkHttp 的阻塞 `read()` 不响应取消，下载循环每读一批就 `ensureActive()`，
@@ -277,7 +278,7 @@ data class SeismicIntensity(
 | 更新下载后装不上 | 没授权"安装未知应用" | `ApkInstaller.canInstallPackages()` 返回 false 时引导授权 |
 | 检查更新永远显示"已是最新" | 版本倒挂：线上清单 versionCode ≤ 手机里的 | CI 的"严格递增"卡点会拒绝这类发版；手动改清单时也要保证递增 |
 | 下载到一半进度卡住/下到网页 | CDN 返回 404 或断流 | `ApkVerifier` 大小 + SHA-256 双重校验会删包报错，不会装坏包 |
-| 国内 GitHub 下载慢/失败 | 直连 objects.githubusercontent.com 不通 | 设置页「下载加速代理前缀」填 `https://gh-proxy.com/` |
+| 国内 GitHub 下载慢/失败 | 直连 objects.githubusercontent.com 不通 | 设置 → 更新源设置 切到「GHPROXY 加速」档，或在「自定义」填 `https://gh-proxy.com/` |
 | 日本地震时间差了 1 小时 | 用了 `parseCenc` 解析 JMA 数据 | 按来源选解析函数 |
 | 震度显示 `5` 而不是 `5弱` | 用了 `level` 而不是 `shortLabel` | 展示统一走 `displayName` / `shortLabel` |
 | debug 包装不上（已有 release 版） | applicationId 后缀不同 | 先卸载旧包 |

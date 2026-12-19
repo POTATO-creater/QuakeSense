@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.database.ThemeMode
+import com.zhenzhi.quakesense.core.database.UpdateSourceMode
 import com.zhenzhi.quakesense.core.database.UserSettings
 import com.zhenzhi.quakesense.core.designsystem.IconActionButton
 import com.zhenzhi.quakesense.core.designsystem.PrimaryButton
@@ -84,6 +85,7 @@ fun SettingsRoute(
         onOpenInstallPermission = viewModel::openInstallPermission,
         onCustomUpdateUrlChange = viewModel::setCustomUpdateUrl,
         onUpdateProxyPrefixChange = viewModel::setUpdateProxyPrefix,
+        onUpdateSourceModeChange = viewModel::setUpdateSourceMode,
         modifier = modifier,
     )
 }
@@ -109,6 +111,7 @@ fun SettingsScreen(
     onOpenInstallPermission: () -> Unit,
     onCustomUpdateUrlChange: (String) -> Unit,
     onUpdateProxyPrefixChange: (String) -> Unit,
+    onUpdateSourceModeChange: (UpdateSourceMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -258,6 +261,7 @@ fun SettingsScreen(
             UpdateSection(
                 currentVersionName = currentVersionName,
                 state = updateState,
+                updateSourceMode = settings.updateSourceMode,
                 customUpdateUrl = settings.customUpdateUrl,
                 updateProxyPrefix = settings.updateProxyPrefix,
                 onCheck = onCheckUpdate,
@@ -267,6 +271,7 @@ fun SettingsScreen(
                 onOpenPermission = onOpenInstallPermission,
                 onCustomUpdateUrlChange = onCustomUpdateUrlChange,
                 onUpdateProxyPrefixChange = onUpdateProxyPrefixChange,
+                onUpdateSourceModeChange = onUpdateSourceModeChange,
             )
 
             Spacer(Modifier.height(12.dp))
@@ -298,6 +303,7 @@ fun SettingsScreen(
 private fun UpdateSection(
     currentVersionName: String,
     state: UpdateUiState,
+    updateSourceMode: UpdateSourceMode,
     customUpdateUrl: String,
     updateProxyPrefix: String,
     onCheck: () -> Unit,
@@ -307,6 +313,7 @@ private fun UpdateSection(
     onOpenPermission: () -> Unit,
     onCustomUpdateUrlChange: (String) -> Unit,
     onUpdateProxyPrefixChange: (String) -> Unit,
+    onUpdateSourceModeChange: (UpdateSourceMode) -> Unit,
 ) {
     // 输入框用本地 state 承接，失焦/点保存时才写入 DataStore，避免每敲一个字就写盘
     var urlDraft by remember(customUpdateUrl) {
@@ -451,51 +458,78 @@ private fun UpdateSection(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "默认从 GitHub 读取更新清单。若无法连接，可改用镜像地址；留空即恢复默认。",
+                text = "选择从哪个通道检查更新与下载安装包。GitHub 直连超时或失败时，可切换到 GHPROXY 加速。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(10.dp))
 
-            OutlinedTextField(
-                value = urlDraft,
-                onValueChange = { urlDraft = it },
-                label = { Text("更新清单地址（update.json）") },
-                placeholder = { Text("留空使用内置 GitHub 地址") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = proxyDraft,
-                onValueChange = { proxyDraft = it },
-                label = { Text("下载加速代理前缀") },
-                placeholder = { Text("如 https://gh-proxy.com/") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "代理前缀会拼在 APK 下载地址前，用于国内加速；留空则直连 GitHub。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(
-                    text = "保存更新源",
-                    onClick = {
-                        onCustomUpdateUrlChange(urlDraft)
-                        onUpdateProxyPrefixChange(proxyDraft)
-                    },
+            UpdateSourceMode.entries.forEach { mode ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.RadioButton(
+                        selected = updateSourceMode == mode,
+                        onClick = { onUpdateSourceModeChange(mode) },
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(text = mode.label, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = mode.description,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            if (updateSourceMode == UpdateSourceMode.CUSTOM) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = urlDraft,
+                    onValueChange = { urlDraft = it },
+                    label = { Text("更新清单地址（update.json）") },
+                    placeholder = { Text("留空使用内置 GitHub 地址") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = {
-                    urlDraft = ""
-                    proxyDraft = ""
-                    onCustomUpdateUrlChange("")
-                    onUpdateProxyPrefixChange("")
-                }) {
-                    Text("恢复默认")
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = proxyDraft,
+                    onValueChange = { proxyDraft = it },
+                    label = { Text("下载加速代理前缀") },
+                    placeholder = { Text("如 https://gh-proxy.com/") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "代理前缀会拼在 APK 下载地址前，用于国内加速；留空则直连 GitHub。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        text = "保存",
+                        onClick = {
+                            onCustomUpdateUrlChange(urlDraft)
+                            onUpdateProxyPrefixChange(proxyDraft)
+                        },
+                    )
+                    TextButton(onClick = {
+                        urlDraft = ""
+                        proxyDraft = ""
+                        onCustomUpdateUrlChange("")
+                        onUpdateProxyPrefixChange("")
+                        onUpdateSourceModeChange(UpdateSourceMode.DIRECT)
+                    }) {
+                        Text("恢复直连默认")
+                    }
                 }
             }
         }
