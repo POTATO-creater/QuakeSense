@@ -2,6 +2,7 @@ package com.zhenzhi.quakesense.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.database.ThemeMode
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.UserSettings
@@ -57,6 +58,10 @@ class SettingsViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    fun setLocationMode(mode: LocationMode) {
+        viewModelScope.launch { preferences.setLocationMode(mode) }
     }
 
     fun checkUpdate() = updateManager.checkManually()

@@ -33,6 +33,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.core.ktx)
+    // 运行时申请定位权限（rememberLauncherForActivityResult）
+    implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
 }

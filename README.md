@@ -19,8 +19,9 @@
 | 地震列表 | 中国地震台网 + 日本气象厅（最多各 50 条，按发震时刻倒序）；四川/福建/重庆有实时预警时也显示一条，五个台网均可在列表筛选 |
 | 地震详情 | 震度/烈度、震级、深度、震中坐标、发布机构、测定状态 |
 | 震中地图 | osmdroid 展示全部震中（自绘靶心标记：颜色=震度、半径=震级），点击看信息卡；可从列表顶栏或详情页进入并定位；无 API Key、瓦片可离线缓存 |
-| 用户位置 | 地图页蓝色定位点，来自 geoip.php 的 IP 粗定位（城市级精度、非 GPS，不申请定位权限） |
+| 用户位置 | 地图页蓝色定位点，设置页可切换「系统定位（GPS/网络，米级精度，需授权）」或「IP 粗定位（geoip.php，城市级，免权限）」；如实标注来源与精度 |
 | 标准时间 | 地图页顶部显示北京时间(CST)/日本时间(JST)，ntp.json 服务器校时 + 本地走秒，点击可重新校准 |
+| 测站监测 | 列表页顶栏入口，WebSocket 实时展示 SeisJS 测站的震度/烈度、PGA/PGV/PGD、最大震度；有震感筛选 + 搜索 + 详情弹层（详见 docs/SEISJS.md） |
 | 紧急地震速报 | 后台前台服务监听 WebSocket，按震度阈值推送本地通知 + 应用内全屏告警 |
 | 离线可用 | Room 缓存历史记录，断网也能看；正常机 7 天 / 1GB 低端机 3 天（自动分级） |
 | 应用内更新 | 静态清单 + GitHub Release 直链；两级更新源、可选国内加速代理、大小+SHA-256 双重校验、自动调起安装 |
@@ -67,6 +68,13 @@ QuakeSense/
 │   ├── designsystem/           主题、震度色阶、通用组件
 │   │   ├── Theme.kt             ★ 配色与震度色阶，改颜色只改这里
 │   │   └── Components.kt
+│   ├── location/               安卓系统定位（LocationManager，GPS+网络，无 GMS）
+│   │   └── SystemLocationProvider.kt
+│   ├── seisjs/                 测站监测数据域（详见 docs/SEISJS.md）
+│   │   ├── StationModels.kt    ★ 测站观测模型（JMA 震度 + CSIS 烈度）
+│   │   ├── StationParser.kt    ★ 容错解析 + 控制帧过滤
+│   │   ├── SeisJsSocketClient.kt  测站 WebSocket + 指数退避重连
+│   │   └── SeisJsRepository.kt ★ 按 UUID 聚合 + 500ms 节流 + stale 剔除
 │   └── update/                 应用内更新
 │       ├── UpdateManifest.kt    ★ update.json 的字段契约
 │       ├── UpdateUrls.kt        纯函数：两级更新源 + 下载代理拼接
@@ -91,6 +99,9 @@ QuakeSense/
 │   │   ├── QuakeMapView.kt     Compose ↔ osmdroid 桥接
 │   │   ├── QuakeMarker.kt      自绘震中标记
 │   │   └── MapRoute.kt         页面 + 信息卡
+│   ├── station/                测站监测（详见 docs/SEISJS.md）
+│   │   ├── StationViewModel.kt 页面可见才连接 + 筛选 + 搜索
+│   │   └── StationScreen.kt    统计条 + 卡片列表 + 详情弹层
 │   └── settings/               设置页（含检查更新入口）
 │
 ├── .github/workflows/
@@ -104,6 +115,7 @@ QuakeSense/
     ├── update.json             ★ App 读取的更新清单（CI 自动回写，GitHub Pages 托管）
     ├── ARCHITECTURE.md         分层设计、数据流、为什么这么分层
     ├── MAP.md                  ★ 震中地图：模块结构、坐标系、瓦片源、坑位
+    ├── SEISJS.md               ★ 测站监测：模块结构、数据流、字段口径、坑位
     ├── API-MAP.md              接口 ↔ 代码 ↔ 字段坑位 对照表
     ├── RELEASE.md              发版、签名、上架完整流程
     └── CHANGELOG.md            更新日志（CI 会读它生成 update.json 的 changelog）
@@ -126,6 +138,7 @@ QuakeSense/
 | 改列表页 UI | `feature/list/EarthquakeListScreen.kt` | 只影响列表，不动数据 |
 | 改详情页字段 | `feature/detail/EarthquakeDetailScreen.kt` 的 `DetailContent` | 只影响详情页 |
 | 改地图视野/标记/信息卡 | `feature/map/`（详见 `docs/MAP.md` 第 5 节） | 只影响地图页；换瓦片源注意 GCJ-02 偏移 |
+| 改测站功能/字段/节流 | `core/seisjs/` + `feature/station/`（详见 `docs/SEISJS.md`） | 只影响测站页；改字段先改 Parser 与单测 |
 | 改震中标记颜色 | `core/designsystem/Theme.kt` 的 `IntensityTierColors` | 列表徽标、详情、地图标记一起变（单一色阶来源） |
 | 改数据库表结构 | `core/database/QuakeDatabase.kt` | **必须 version+1 并写迁移**，否则老用户升级闪退 |
 | 加一个用户设置项 | `core/database/UserPreferences.kt`（Keys + UserSettings + setter）→ `feature/settings/SettingsScreen.kt` | 两处都要改，否则设置存了但不显示 |
@@ -238,7 +251,9 @@ feature 之间**不允许**相互依赖 —— 跨页面通信走导航参数或
 
 - 地震数据：[Wolfx Project Open API](https://wolfx.jp/docs/open-api)，请遵守其使用条款
 - 原始数据源：中国地震台网（CENC）、日本气象厅（JMA）、四川省/福建省/重庆市地震局（仅预警）
-- 定位与标准时间：Wolfx `geoip.php`（IP 粗定位）、`ntp.json`（服务器时间）
+- 定位：安卓系统定位（`core:location`，LocationManager，GPS+网络，可选）+ Wolfx `geoip.php`（IP 粗定位，可切换/降级）
+- 标准时间：Wolfx `ntp.json`（服务器时间）
+- 测站数据：[Wolfx SeisJS API](https://wolfx.jp/zh/docs/seisjs-api)（`wss://seisjs.wolfx.jp/all_seis`，限合法研究与开发使用；数据仅供参考，以官方发布为准）
 - 本项目代码：仅供学习使用
 
 ---

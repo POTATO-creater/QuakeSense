@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.database.ThemeMode
 import com.zhenzhi.quakesense.core.database.UserSettings
 import com.zhenzhi.quakesense.core.designsystem.IconActionButton
@@ -73,6 +74,7 @@ fun SettingsRoute(
         onNotifyToggle = viewModel::setNotifyEnabled,
         onTierChange = viewModel::setMinNotifyTier,
         onThemeChange = viewModel::setThemeMode,
+        onLocationModeChange = viewModel::setLocationMode,
         onCheckUpdate = viewModel::checkUpdate,
         onDownloadUpdate = viewModel::downloadUpdate,
         onSkipUpdate = viewModel::skipUpdate,
@@ -96,6 +98,7 @@ fun SettingsScreen(
     onNotifyToggle: (Boolean) -> Unit,
     onTierChange: (Int) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
+    onLocationModeChange: (LocationMode) -> Unit,
     onCheckUpdate: () -> Unit,
     onDownloadUpdate: () -> Unit,
     onSkipUpdate: () -> Unit,
@@ -208,6 +211,40 @@ fun SettingsScreen(
                                 )
                             },
                         )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // ---------------- 定位 ----------------
+            SectionCard(title = "地图定位", icon = QuakeIcons.Epicenter) {
+                Text(
+                    text = "选择地图页上「我的位置」如何获取。系统定位精度高需授权；IP 定位免权限但只有城市级精度。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                LocationMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(
+                            selected = settings.locationMode == mode,
+                            onClick = { onLocationModeChange(mode) },
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(text = mode.label, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = mode.description,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

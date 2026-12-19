@@ -154,13 +154,23 @@ obj.array("key")    // 不是数组 → null
 
 ## 6. 定位 / 标准时间 / 地方源转列表（v0.0.6 新增）
 
-### 6.1 定位 `geoip.php`
+### 6.1 定位（系统定位 + `geoip.php` 降级）
 
+定位方式由设置页 `UserPreferences.locationMode` 决定，经 `Repository.resolveLocation(mode)` 统一出口：
+
+**SYSTEM 模式（默认）——安卓系统定位**（`core:location.SystemLocationProvider`）
+- 用原生 `LocationManager`（GPS + 网络），**不依赖 Google Play 服务**，国内机型可用。
+- 单次定位：lastKnown（1 分钟内复用）+ 一次 requestLocationUpdates，拿到精度 ≤30m 的 fix 或 8 秒超时即停，页面离开也移除监听（省电，适配低端机）。
+- 权限运行时申请（`ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION`）；拒绝返回 `ApiError.PERMISSION_DENIED`，开关关闭返回 `LOCATION_DISABLED`，UI 弹引导。
+- 经纬度是 **WGS84**，上图前经 `CoordTransform.wgs84ToGcj02()` 转 GCJ-02 与高德底图对齐。
+- 超时/无 fix 等非权限失败 → 自动降级到下面的 IP 定位。
+
+**IP 模式 / 降级——`geoip.php`**
 - 不传 `ip` 参数即按**请求源 IP** 反查；也支持 `?ip=x.x.x.x` 指定。
 - 返回 `latitude` / `longitude`（**数字型**，可能是 null），以及 `city_zh` / `province_name_zh`。
-- ⚠️ **精度是城市级，不是 GPS**：实测国内 IP 定位到城市经纬度，可能有几公里偏差；境外 IP 通常只有国家级经纬度。UI 必须标注"IP 粗略定位"。
-- ⚠️ 经纬度是 WGS84；在地图上要用 [CoordTransform] 转 GCJ-02 才能与高德底图对齐。
-- 定位失败（返回 null 经纬度或网络失败）时地图优雅降级，只显示震中，不影响主功能。
+- ⚠️ **精度是城市级，不是 GPS**：可能有几公里偏差；VPN 下定位到出口 IP 所在地。UI 依 `UserLocation.source` 标注"IP 粗略定位"。
+- 经纬度同为 WGS84，上图前同样要转 GCJ-02。
+- 两种来源都失败时保持 null，地图只显示震中，不影响主功能。
 
 ### 6.2 标准时间 `ntp.json`
 

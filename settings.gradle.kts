@@ -33,9 +33,12 @@ include(":core:database")      // Room 缓存 + DataStore 偏好
 include(":core:data")          // Repository：把 network 与 database 组合起来
 include(":core:designsystem")  // 主题、Design Token、震度色阶组件
 include(":core:update")        // update.json 应用内更新
+include(":core:location")      // 安卓系统定位（LocationManager，GPS+网络，无 GMS 依赖）
+include(":core:seisjs")        // SeisJS 测站监测（WebSocket 观测数据，独立数据域）
 
 include(":feature:list")       // 地震列表
 include(":feature:detail")     // 地震详情
 include(":feature:eew")        // 紧急地震速报
 include(":feature:settings")   // 设置
 include(":feature:map")        // 震中地图（osmdroid，开源无 Key）
+include(":feature:station")    // 测站监测（SeisJS 实时观测数据）

@@ -15,7 +15,10 @@
 - 地图上每个震中是一个**自绘靶心圆**：颜色 = 震度档位，半径 = 震级。
 - 点击标记弹出信息卡（地点 / 震级 / 深度 / 坐标 / 来源），可一键跳转完整详情。
 - 断网时仍能看到**已缓存瓦片区域**和全部震中点（震中数据来自 Room，不依赖地图在线）。
-- **用户位置**（v0.0.6）：蓝色同心圆标记 = 我的位置。来自 `geoip.php` **IP 粗定位（城市级精度，非 GPS）**，点击不弹详情。定位失败时优雅降级只显示震中。
+- **用户位置**：蓝色同心圆标记 = 我的位置，点击不弹详情。定位方式由设置页决定：
+  - **系统定位（默认）**：安卓原生 `LocationManager`（GPS + 网络）取精确定位，米级精度，需运行时授权；
+  - **IP 粗略定位**：`geoip.php` 按出口 IP 反查，城市级精度（VPN 下会定位到出口 IP 所在地）；
+  - 状态条如实标注来源与精度半径；系统定位失败（超时/无 fix）自动降级 IP，权限/开关问题给一键授权引导。
 - **标准时间条**（v0.0.6）：地图页顶部显示北京时间(CST)/日本时间(JST)，点一下可重新校准。数据来自 `ntp.json`，服务器校准后本地走秒。
 
 ---
@@ -83,8 +86,10 @@ Room 缓存（Repository.observeEarthquakes）
         ▼
   MapUiState.earthquakes ─────────────┐
                                       │  合并为 Overlay 列表
-  Repository.fetchUserLocation()      │  （震中标 + 定位蓝点）
-        │  IP 粗定位 → WGS84          │
+  Repository.resolveLocation(mode)    │  （震中标 + 定位蓝点）
+        │  SYSTEM: core:location 系统定位（GPS/网络）
+        │  IP:     geoip.php 粗定位
+        │  → WGS84（上图前 CoordTransform 转 GCJ-02）
         ▼                             │
   MapViewModel.userLocation ──────────┤
                                       ▼
@@ -103,7 +108,7 @@ Room 缓存（Repository.observeEarthquakes）
 关键点：
 1. **地图和列表共用同一份 Repository 数据流**，不会出现「列表有、地图没有」的不一致。
 2. **标准时钟是独立状态**，时间条单独 collect，每秒 tick 不会触发地图 Marker 重建。
-3. **用户位置 IP 粗定位**失败时保持 null，地图只显示震中，主功能不受影响。
+3. **用户位置**按设置页模式解析：系统定位失败（超时/无 fix）自动降级 IP；权限/开关问题返回错误码由 UI 弹引导；两者都失败时保持 null，地图只显示震中，主功能不受影响。
 
 ---
 
@@ -118,9 +123,12 @@ Room 缓存（Repository.observeEarthquakes）
 | 换瓦片源 | `AmapTileSource` 的 baseUrl / `getTileURLString` | ⚠️ 换源务必确认坐标系：高德/腾讯是 GCJ-02（已有 CoordTransform），OSM/天地图是 WGS84（需去掉转换） |
 | 缓存位置 / UA / 线程 | `MapConfig.configure()` | 必须在 `MapView` 构造前调用；UA 不能是默认值否则瓦片服务可能 403 |
 | 用户位置标记样式 | `QuakeMarker.createUserLocation()` | 蓝色同心圆，区别于震中靶心；snippet 固定前缀 `USER_MARKER_SNIPPET`，点击跳过 |
-| 用户位置数据来源 | `Repository.fetchUserLocation()` → `geoip.php` | IP 粗定位非 GPS；经纬度 WGS84 也要过 CoordTransform |
+| 用户位置数据来源 | `Repository.resolveLocation(mode)` → `core:location` 或 `geoip.php` | SYSTEM 走 `SystemLocationProvider`（GPS/网络，无 GMS 依赖），IP 走 geoip；两者都是 WGS84，上图前过 CoordTransform |
+| 定位模式开关 | `UserPreferences.locationMode` | 设置页「地图定位」切换；默认 SYSTEM；`MapViewModel` 每次进页面读一次 |
+| 定位权限申请 | `MapRoute` 的 `permissionLauncher` | 仅 SYSTEM 模式且无权限时弹；拒绝不崩，Repository 返回 PERMISSION_DENIED 由状态条引导 |
+| 定位状态条 | `MapRoute.LocationStatusStrip()` | 显示来源/精度/降级原因，附「重新定位」或「去授权」按钮 |
 | 标准时间校准间隔 / 走秒 | `ServerClock` | 校准走 ntp.json，之后本地走秒不联网；tick 状态独立，别并入 MapUiState |
-| 标准时间条样式 | `MapRoute.StandardTimeBar()` | 点一下重新校准；标注"IP 定位精度有限"避免误导 |
+| 标准时间条样式 | `MapRoute.StandardTimeBar()` | 点一下重新校准；定位精度改由状态条如实标注，时间条不再写死 |
 
 **踩过的坑**：
 
@@ -142,17 +150,19 @@ Room 缓存（Repository.observeEarthquakes）
 8. **时钟不能污染地图 state**（v0.0.6）：标准时钟若并入 `MapUiState`，每秒 tick 会让 `QuakeMapView`
    的 `LaunchedEffect(earthquakes)` 因为外层重组而反复执行、重建 Marker，重新引入卡顿。
    所以时钟用独立 `ServerClock` StateFlow，时间条单独 collect。
-9. **定位精度措辞**（v0.0.6）：geoip 是城市级 IP 定位，UI 必须写"IP 定位精度有限"，
-   不能让用户误以为是 GPS 精确定位（尤其涉及安全类 App 的诚实性）。
+9. **定位精度措辞**：状态条按 `UserLocation.source` 显示——系统定位标「GPS/网络精确定位 ±N 米」，
+   IP 定位标「IP 粗略定位」；降级时明确告知。不能让用户把 IP 定位误当 GPS（安全类 App 的诚实性）。
+10. **系统定位只取一次**：`SystemLocationProvider` 用 lastKnown（1 分钟内）+ 单次 requestLocationUpdates，
+    拿到足够精度的 fix 或 8 秒超时即移除监听；页面离开也移除，杜绝后台耗电。FusedLocationProvider 依赖 GMS，国内机型不可用，故直接用 LocationManager。
 
 ---
 
 ## 6. 权限
 
-- 只需要已有的 `INTERNET` / `ACCESS_NETWORK_STATE`。
+- `INTERNET` / `ACCESS_NETWORK_STATE`：拉取 Wolfx API 与高德瓦片。
+- `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`：在 `core:location` 的 manifest 声明，仅 SYSTEM 模式运行时申请。
+  用户拒绝也不崩——Repository 返回 PERMISSION_DENIED，状态条给「去授权」引导；不想授权可在设置页切到 IP 模式。
 - **不需要** `WRITE_EXTERNAL_STORAGE`：瓦片缓存放应用私有 `cacheDir`，规避了 Android 10+ 存储权限限制。
-- **不需要** `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`：用户位置走 `geoip.php` 按 IP 反查，
-  不申请系统定位权限（也就没有运行时授权弹窗）。代价是精度只有城市级，且 VPN 下会定位到出口 IP 所在地。
 
 ---
 

@@ -1,5 +1,6 @@
 package com.zhenzhi.quakesense.core.network.model
 
+import com.zhenzhi.quakesense.core.common.LocationSource
 import com.zhenzhi.quakesense.core.common.SeismicIntensity
 import java.time.Instant
 
@@ -177,26 +178,47 @@ data class SpecialReport(
 }
 
 /**
- * 用户粗略位置（geoip.php：按请求源 IP 反查，非 GPS 精确定位）。
+ * 用户位置（统一领域模型）。
  *
- * ⚠️ 精度是城市级：实测国内 IP 能定位到城市与经纬度，但可能有几公里偏差；
- * 境外 IP 通常只有国家与州级经纬度。UI 上必须标注"IP 粗略定位"，
- * 不能让用户误以为是 GPS 精确定位。
+ * 来源有两种，靠 [source] 区分，UI 必须如实标注，不能让用户把 IP 定位误当 GPS：
+ *  - [LocationSource.IP]：geoip.php 按请求源 IP 反查，城市级精度，可能有几公里偏差；
+ *  - [LocationSource.GPS] / [LocationSource.NETWORK]：安卓系统定位（见 core:location），
+ *    精度米级，返回 WGS84 经纬度与精度半径。
+ *
+ * 无论哪种来源，经纬度都是 WGS84；上图前必须经 CoordTransform 转 GCJ-02 与高德底图对齐。
  */
 data class UserLocation(
-    val ip: String,
-    val countryNameZh: String,
-    val provinceNameZh: String,
-    val cityZh: String,
+    val ip: String = "",
+    val countryNameZh: String = "",
+    val provinceNameZh: String = "",
+    val cityZh: String = "",
     val latitude: Double?,
     val longitude: Double?,
+    /** 定位来源，决定 UI 标注"精确定位"还是"粗略定位" */
+    val source: LocationSource = LocationSource.IP,
+    /** 系统定位的精度半径（米）；IP 定位为 null */
+    val accuracyMeters: Float? = null,
 ) {
     val hasCoordinate: Boolean get() = latitude != null && longitude != null
 
     /** 展示用：省 + 市，缺哪个就退到国家 */
     val displayName: String
-        get() = listOf(provinceNameZh, cityZh).filter { it.isNotBlank() }.joinToString("")
-            .ifBlank { countryNameZh }
+        get() = if (source == LocationSource.IP) {
+            listOf(provinceNameZh, cityZh).filter { it.isNotBlank() }.joinToString("")
+                .ifBlank { countryNameZh.ifBlank { "当前位置" } }
+        } else {
+            listOf(provinceNameZh, cityZh).filter { it.isNotBlank() }.joinToString("")
+                .ifBlank { source.displayName }
+        }
+
+    /** 地图标记上的精度说明，例如 "GPS 精确定位 · ±12 米" 或 "IP 粗略定位" */
+    val accuracyLabel: String
+        get() = if (source == LocationSource.IP) {
+            "IP 粗略定位"
+        } else {
+            val radius = accuracyMeters?.let { " · ±${it.toInt()} 米" }.orEmpty()
+            "${source.displayName}$radius"
+        }
 }
 
 /**

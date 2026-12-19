@@ -86,10 +86,11 @@ internal fun QuakeMapView(
                 OverlayItem(quake.place, quake.id, GeoPoint(gLat, gLon))
                     .apply { setMarker(QuakeMarker.create(context, quake)) }
             }
-            // 用户位置：IP 粗定位结果，转 GCJ-02 后上图；snippet 用固定前缀标记，点击时跳过
+            // 用户位置：系统精确定位或 IP 粗定位（由 UserLocation.source 标注），转 GCJ-02 后上图；
+            // snippet 用固定前缀标记，点击时跳过（不弹地震详情）
             val userItem = userLocation?.takeIf { it.hasCoordinate }?.let { loc ->
                 val (gLat, gLon) = CoordTransform.wgs84ToGcj02(loc.latitude!!, loc.longitude!!)
-                OverlayItem("我的位置（IP 粗略定位）", USER_MARKER_SNIPPET, GeoPoint(gLat, gLon))
+                OverlayItem("我的位置（${loc.accuracyLabel}）", USER_MARKER_SNIPPET, GeoPoint(gLat, gLon))
                     .apply { setMarker(QuakeMarker.createUserLocation(context)) }
             }
             if (userItem != null) quakeItems + userItem else quakeItems

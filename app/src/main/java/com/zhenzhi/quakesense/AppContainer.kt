@@ -10,9 +10,11 @@ import com.zhenzhi.quakesense.core.data.EarthquakeRepository
 import com.zhenzhi.quakesense.core.database.QuakeDatabase
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.quakePreferences
+import com.zhenzhi.quakesense.core.location.SystemLocationProvider
 import com.zhenzhi.quakesense.core.network.NetworkFactory
 import com.zhenzhi.quakesense.core.network.WolfxDtosParser
 import com.zhenzhi.quakesense.core.network.WolfxRemoteDataSource
+import com.zhenzhi.quakesense.core.seisjs.SeisJsRepository
 import com.zhenzhi.quakesense.core.update.ApkDownloader
 import com.zhenzhi.quakesense.core.update.UpdateChecker
 import com.zhenzhi.quakesense.core.update.UpdateManager
@@ -53,6 +55,13 @@ class AppContainer(private val context: Context) {
 
     private val remoteDataSource = WolfxRemoteDataSource(wolfxApi, parser, dispatchers)
 
+    // ---------------- 设备能力 ----------------
+    /** 安卓系统定位（GPS + 网络，无 GMS 依赖）；用 applicationContext 避免持有 Activity */
+    val systemLocationProvider = SystemLocationProvider(context.applicationContext, dispatchers)
+
+    /** SeisJS 测站监测：WebSocket 观测数据。页面可见时才连接，独立仓储不与地震列表共用 */
+    val seisJsRepository = SeisJsRepository(okHttpClient, dispatchers)
+
     // ---------------- 本地存储 ----------------
     private val database: QuakeDatabase = Room.databaseBuilder(
         context,
@@ -73,6 +82,7 @@ class AppContainer(private val context: Context) {
         preferences = preferences,
         dispatchers = dispatchers,
         deviceProfile = deviceProfile,
+        systemLocation = systemLocationProvider,
     )
 
     // ---------------- 更新 ----------------

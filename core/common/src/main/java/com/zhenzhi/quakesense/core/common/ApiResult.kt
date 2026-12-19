@@ -40,6 +40,12 @@ enum class ApiError {
     /** 数据源本身返回了空内容或未初始化状态 */
     EMPTY,
 
+    /** 定位权限被拒绝（用于区分"没授权"与"定位失败"，UI 可据此弹授权引导） */
+    PERMISSION_DENIED,
+
+    /** 系统定位开关关闭 / 没有任何可用 provider */
+    LOCATION_DISABLED,
+
     /** 未知 */
     UNKNOWN,
 }

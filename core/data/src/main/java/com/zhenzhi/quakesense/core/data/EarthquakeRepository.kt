@@ -1,9 +1,13 @@
 package com.zhenzhi.quakesense.core.data
 
+import com.zhenzhi.quakesense.core.common.ApiError
 import com.zhenzhi.quakesense.core.common.ApiResult
 import com.zhenzhi.quakesense.core.common.AppDispatchers
 import com.zhenzhi.quakesense.core.common.AppLog
 import com.zhenzhi.quakesense.core.common.DeviceProfile
+import com.zhenzhi.quakesense.core.common.LocationMode
+import com.zhenzhi.quakesense.core.location.LocationFix
+import com.zhenzhi.quakesense.core.location.SystemLocationProvider
 import com.zhenzhi.quakesense.core.database.EarthquakeDao
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.UserSettings
@@ -40,6 +44,8 @@ class EarthquakeRepository(
     private val dispatchers: AppDispatchers,
     /** 设备分级：低端机自动收紧列表条数与缓存天数 */
     private val deviceProfile: DeviceProfile.Profile = DeviceProfile.derive(false, 192),
+    /** 安卓系统定位。可空：某些单测只关心地震数据，不需要真的定位硬件 */
+    private val systemLocation: SystemLocationProvider? = null,
 ) {
 
     val settings: Flow<UserSettings> = preferences.settings
@@ -106,8 +112,49 @@ class EarthquakeRepository(
 
     suspend fun fetchSpecialReports(): ApiResult<List<SpecialReport>> = remote.fetchSpecialReports()
 
-    /** 用户粗略位置（IP 反查，非 GPS） */
+    /** 用户粗略位置（仅 IP 反查，非 GPS）。供设置页/降级路径显式调用 */
     suspend fun fetchUserLocation(): ApiResult<UserLocation> = remote.fetchUserLocation()
+
+    /**
+     * 按用户设置的模式解析当前位置（地图页入口）。
+     *
+     * - [LocationMode.IP]：直接走 geoip.php 粗定位；
+     * - [LocationMode.SYSTEM]：优先系统定位，失败时按下表处理：
+     *    * 权限拒绝 / 定位开关关闭 → 原样返回失败，UI 弹授权/开启引导（此时静默降级会让用户永远不知道为啥不准）；
+     *    * 其他失败（超时、无 fix）→ 降级 IP，保证地图上始终有蓝点。
+     *
+     * 系统定位返回的 WGS84 经纬度被包装成 [UserLocation]，source 标注 GPS/NETWORK，
+     * 与 IP 定位共用同一模型，上层无需区分。
+     */
+    suspend fun resolveLocation(mode: LocationMode): ApiResult<UserLocation> {
+        if (mode == LocationMode.IP) return remote.fetchUserLocation()
+
+        val provider = systemLocation
+        if (provider == null) {
+            AppLog.w("请求系统定位但未注入 SystemLocationProvider，降级 IP")
+            return remote.fetchUserLocation()
+        }
+
+        return when (val result = provider.currentLocation()) {
+            is ApiResult.Success -> ApiResult.Success(result.data.toUserLocation())
+            is ApiResult.Failure -> {
+                if (result.code == ApiError.PERMISSION_DENIED || result.code == ApiError.LOCATION_DISABLED) {
+                    // 权限/开关问题：不静默降级，交给 UI 提示用户去授权
+                    result
+                } else {
+                    AppLog.w("系统定位失败（${result.message}），降级 IP 粗定位")
+                    remote.fetchUserLocation()
+                }
+            }
+        }
+    }
+
+    private fun LocationFix.toUserLocation(): UserLocation = UserLocation(
+        latitude = latitude,
+        longitude = longitude,
+        source = source,
+        accuracyMeters = accuracyMeters,
+    )
 
     /** 服务器标准时间 */
     suspend fun fetchServerTime(): ApiResult<ServerTime> = remote.fetchServerTime()

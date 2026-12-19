@@ -23,6 +23,8 @@ import com.zhenzhi.quakesense.feature.map.MapRoute
 import com.zhenzhi.quakesense.feature.map.MapViewModel
 import com.zhenzhi.quakesense.feature.settings.SettingsRoute
 import com.zhenzhi.quakesense.feature.settings.SettingsViewModel
+import com.zhenzhi.quakesense.feature.station.StationRoute
+import com.zhenzhi.quakesense.feature.station.StationViewModel
 
 /**
  * 应用根 Composable —— 同时扮演两个角色：
@@ -54,6 +56,7 @@ fun QuakeSenseApp(container: AppContainer) {
                     },
                     onOpenSettings = { navController.navigate(Route.SETTINGS) },
                     onOpenMap = { navController.navigate(Route.MAP) },
+                    onOpenStations = { navController.navigate(Route.STATION) },
                 )
             }
 
@@ -102,6 +105,19 @@ fun QuakeSenseApp(container: AppContainer) {
                 )
             }
 
+            // ---------------- 测站监测 ----------------
+            composable(Route.STATION) {
+                val viewModel: StationViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { StationViewModel(container.seisJsRepository) }
+                    },
+                )
+                StationRoute(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
             // ---------------- 设置 ----------------
             composable(Route.SETTINGS) {
                 val viewModel: SettingsViewModel = viewModel(
@@ -136,4 +152,5 @@ object Route {
     const val DETAIL = "detail"
     const val SETTINGS = "settings"
     const val MAP = "map"
+    const val STATION = "station"
 }

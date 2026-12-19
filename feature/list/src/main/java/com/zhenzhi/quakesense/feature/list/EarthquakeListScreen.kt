@@ -63,6 +63,7 @@ fun EarthquakeListRoute(
     onItemClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMap: () -> Unit,
+    onOpenStations: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -73,6 +74,7 @@ fun EarthquakeListRoute(
         onItemClick = onItemClick,
         onOpenSettings = onOpenSettings,
         onOpenMap = onOpenMap,
+        onOpenStations = onOpenStations,
         modifier = modifier,
     )
 }
@@ -86,6 +88,7 @@ fun EarthquakeListScreen(
     onItemClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMap: () -> Unit,
+    onOpenStations: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -118,6 +121,11 @@ fun EarthquakeListScreen(
                     }
                 },
                 actions = {
+                    IconActionButton(
+                        icon = QuakeIcons.Magnitude,
+                        contentDescription = "测站监测",
+                        onClick = onOpenStations,
+                    )
                     IconActionButton(
                         icon = QuakeIcons.Location,
                         contentDescription = "震中地图",

@@ -2,12 +2,16 @@ package com.zhenzhi.quakesense.feature.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zhenzhi.quakesense.core.common.ApiError
 import com.zhenzhi.quakesense.core.common.ApiResult
+import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.data.EarthquakeRepository
 import com.zhenzhi.quakesense.core.network.model.Earthquake
 import com.zhenzhi.quakesense.core.network.model.UserLocation
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -19,12 +23,15 @@ import kotlinx.coroutines.launch
  * 不会出现「列表有、地图没有」的诡异情况。无坐标的记录（接口偶尔给空经纬度）直接过滤掉。
  *
  * 用户位置与标准时间也经 Repository 获取（不直接调网络层），保持"feature 只依赖 data 层"的边界：
- *  - 用户位置 [userLocation]：进入页面加载一次，IP 粗定位，非 GPS
+ *  - 用户位置 [userLocation]：进入页面按设置里的 [LocationMode] 加载一次。
+ *      SYSTEM 走安卓系统定位（GPS/网络），IP 走 geoip 粗定位；来源记录在 UserLocation.source。
+ *  - 定位失败 [locationError]：权限被拒 / 定位开关关闭时返回对应错误码，UI 弹授权引导；
+ *      其他失败 Repository 已自动降级 IP，不会走到这里。
  *  - 标准时间 [clock]：独立的 [ServerClock] 实例，每秒 tick，单独被时间条 collect，
  *    不污染地震列表 state（避免每秒重组导致地图卡顿，见 v0.0.5 卡顿优化）
  */
 class MapViewModel(
-    repository: EarthquakeRepository,
+    private val repository: EarthquakeRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<MapUiState> = repository
@@ -41,21 +48,45 @@ class MapViewModel(
             initialValue = MapUiState(),
         )
 
-    private val _userLocation = kotlinx.coroutines.flow.MutableStateFlow<UserLocation?>(null)
+    private val _userLocation = MutableStateFlow<UserLocation?>(null)
     val userLocation: StateFlow<UserLocation?> = _userLocation
+
+    /** 定位模式（进入页面时读取一次），供 UI 显示当前用的是哪种方式 */
+    private val _locationMode = MutableStateFlow(LocationMode.SYSTEM)
+    val locationMode: StateFlow<LocationMode> = _locationMode
+
+    /**
+     * 定位错误：仅权限被拒/定位开关关闭等非降级错误会进来。
+     * UI 据此弹"去授权"提示；null 表示无错误或已降级成功。
+     */
+    private val _locationError = MutableStateFlow<ApiError?>(null)
+    val locationError: StateFlow<ApiError?> = _locationError
 
     /** 标准时钟（独立于地震列表 state） */
     val clock: ServerClock = ServerClock(repository, viewModelScope)
 
     init {
-        // 进入地图页加载一次用户位置（IP 粗定位）。失败时保持 null，UI 优雅降级。
+        refreshLocation()
+        clock.start()
+    }
+
+    /**
+     * 按当前设置的位置模式加载一次定位。
+     * 生命周期：进入地图页（ViewModel 新建）自动调用；点"重新定位"按钮手动调用。
+     */
+    fun refreshLocation() {
         viewModelScope.launch {
-            when (val result = repository.fetchUserLocation()) {
+            val mode = repository.settings.first().locationMode
+            _locationMode.value = mode
+            _locationError.value = null
+            when (val result = repository.resolveLocation(mode)) {
                 is ApiResult.Success -> _userLocation.value = result.data
-                is ApiResult.Failure -> Unit // 定位失败不影响地图主功能
+                is ApiResult.Failure -> {
+                    // 系统定位失败且 Repository 没降级（权限/开关问题）：保留旧位置，抛错误给 UI
+                    _locationError.value = result.code
+                }
             }
         }
-        clock.start()
     }
 
     /** 点时间条重新校准标准时间 */

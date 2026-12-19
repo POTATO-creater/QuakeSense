@@ -129,6 +129,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:data"))
     implementation(project(":core:database"))
+    implementation(project(":core:location"))
+    implementation(project(":core:seisjs"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:update"))
 
@@ -137,6 +139,7 @@ dependencies {
     implementation(project(":feature:eew"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:map"))
+    implementation(project(":feature:station"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

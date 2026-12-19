@@ -21,6 +21,7 @@ dependencies {
     api(project(":core:common"))
     api(project(":core:network"))
     api(project(":core:database"))
+    api(project(":core:location"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

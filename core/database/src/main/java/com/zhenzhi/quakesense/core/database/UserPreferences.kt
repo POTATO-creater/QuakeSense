@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -41,6 +42,8 @@ data class UserSettings(
      * 留空表示直连 GitHub。只在下载 APK 时拼到 apkUrl 前面，不影响清单读取。
      */
     val updateProxyPrefix: String = "",
+    /** 地图页定位方式：系统精确定位（默认）或 IP 粗略定位 */
+    val locationMode: LocationMode = LocationMode.SYSTEM,
 ) {
     companion object {
         /** 内置兜底更新源，仅在用户未自定义且 BuildConfig 也未注入时使用 */
@@ -69,6 +72,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val CUSTOM_UPDATE_URL = stringPreferencesKey("custom_update_url")
         val UPDATE_PROXY_PREFIX = stringPreferencesKey("update_proxy_prefix")
+        val LOCATION_MODE = stringPreferencesKey("location_mode")
     }
 
     val settings: Flow<UserSettings> = dataStore.data
@@ -100,6 +104,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             lastUpdateCheckAt = this[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
             customUpdateUrl = this[Keys.CUSTOM_UPDATE_URL] ?: "",
             updateProxyPrefix = this[Keys.UPDATE_PROXY_PREFIX] ?: "",
+            locationMode = LocationMode.fromKey(this[Keys.LOCATION_MODE]),
         )
     }
 
@@ -130,6 +135,10 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
     /** 下载加速代理前缀，如 https://gh-proxy.com/ ；传空串即直连 GitHub */
     suspend fun setUpdateProxyPrefix(prefix: String) =
         edit { it[Keys.UPDATE_PROXY_PREFIX] = prefix.trim() }
+
+    /** 设置地图页定位方式 */
+    suspend fun setLocationMode(mode: LocationMode) =
+        edit { it[Keys.LOCATION_MODE] = mode.name }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         dataStore.edit { prefs -> block(prefs) }

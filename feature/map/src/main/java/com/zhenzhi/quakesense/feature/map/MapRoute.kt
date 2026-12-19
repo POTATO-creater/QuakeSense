@@ -1,5 +1,9 @@
 package com.zhenzhi.quakesense.feature.map
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -32,11 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zhenzhi.quakesense.core.common.ApiError
 import com.zhenzhi.quakesense.core.common.Formatters
+import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.common.TimeFormats
 import com.zhenzhi.quakesense.core.designsystem.EmptyState
 import com.zhenzhi.quakesense.core.designsystem.EmptyWaveIllustration
@@ -61,13 +70,48 @@ fun MapRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val userLocation by viewModel.userLocation.collectAsStateWithLifecycle()
+    val locationMode by viewModel.locationMode.collectAsStateWithLifecycle()
+    val locationError by viewModel.locationError.collectAsStateWithLifecycle()
     // 时钟单独 collect：每秒只重组时间条，不触发地图 Marker 重建
     val clock by viewModel.clock.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Earthquake?>(null) }
 
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        // 只要精确定位或粗略定位有一个给到，就重新定位（用户拒绝也不崩，Repository 会降级）
+        if (grants.values.any { it }) viewModel.refreshLocation()
+    }
+
+    fun requestLocationPermission() {
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ),
+        )
+    }
+
+    fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    // 用户选了系统定位却没授权 → 进页面主动弹一次系统授权框。
+    // key 用 locationMode，切换模式/首次进入才触发，重组不会重复弹。
+    androidx.compose.runtime.LaunchedEffect(locationMode) {
+        if (locationMode == LocationMode.SYSTEM && !hasLocationPermission()) {
+            requestLocationPermission()
+        }
+    }
+
     MapScreen(
         state = state,
         userLocation = userLocation,
+        locationMode = locationMode,
+        locationError = locationError,
         clock = clock,
         selected = selected,
         focusedQuakeId = focusedQuakeId,
@@ -76,6 +120,9 @@ fun MapRoute(
         onBack = onBack,
         onItemClick = onItemClick,
         onRecalibrateClock = viewModel::recalibrateClock,
+        onRefreshLocation = viewModel::refreshLocation,
+        onRequestLocationPermission = ::requestLocationPermission,
+        hasLocationPermission = ::hasLocationPermission,
         modifier = modifier,
     )
 }
@@ -85,6 +132,8 @@ fun MapRoute(
 internal fun MapScreen(
     state: MapUiState,
     userLocation: UserLocation?,
+    locationMode: LocationMode,
+    locationError: ApiError?,
     clock: ClockState,
     selected: Earthquake?,
     focusedQuakeId: String?,
@@ -93,6 +142,9 @@ internal fun MapScreen(
     onBack: () -> Unit,
     onItemClick: (String) -> Unit,
     onRecalibrateClock: () -> Unit,
+    onRefreshLocation: () -> Unit,
+    onRequestLocationPermission: () -> Unit,
+    hasLocationPermission: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -126,6 +178,16 @@ internal fun MapScreen(
         Column(Modifier.padding(innerPadding).fillMaxSize()) {
             // 标准时间条（每秒独立刷新，不影响地图）
             StandardTimeBar(clock = clock, onRecalibrate = onRecalibrateClock)
+
+            // 定位状态条：显示当前定位来源/精度，权限被拒时给一键授权入口
+            LocationStatusStrip(
+                location = userLocation,
+                mode = locationMode,
+                error = locationError,
+                hasPermission = hasLocationPermission(),
+                onRefresh = onRefreshLocation,
+                onGrant = onRequestLocationPermission,
+            )
 
             Box(Modifier.fillMaxSize()) {
                 // 没有任何震中且也没有定位时，才显示空态；有定位时仍渲染地图让用户看到自己
@@ -245,7 +307,7 @@ private fun StandardTimeBar(clock: ClockState, onRecalibrate: () -> Unit) {
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                text = "${clock.cstDate} · 日本 ${clock.jstTime} · IP 定位精度有限",
+                text = "${clock.cstDate} · 日本 ${clock.jstTime}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -256,6 +318,66 @@ private fun StandardTimeBar(clock: ClockState, onRecalibrate: () -> Unit) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp),
         )
+    }
+}
+
+/**
+ * 定位状态条：如实告诉用户蓝点是"系统精确定位"还是"IP 粗略定位"。
+ *
+ * 三种情形：
+ *  1. 权限被拒（PERMISSION_DENIED）→ 提示并给"去授权"按钮；
+ *  2. 定位开关关闭（LOCATION_DISABLED）→ 提示去系统设置打开；
+ *  3. 正常拿到位置 → 显示来源与精度，右侧"重新定位"按钮（IP 模式也用得上）。
+ */
+@Composable
+private fun LocationStatusStrip(
+    location: UserLocation?,
+    mode: LocationMode,
+    error: ApiError?,
+    hasPermission: Boolean,
+    onRefresh: () -> Unit,
+    onGrant: () -> Unit,
+) {
+    // 系统定位模式但没授权：优先展示授权引导（Repository 也会返回 PERMISSION_DENIED）
+    val needPermission = mode == LocationMode.SYSTEM &&
+        (error == ApiError.PERMISSION_DENIED || !hasPermission)
+
+    val (message, tint) = when {
+        needPermission -> "系统定位未授权，点右侧开启以精确显示位置" to MaterialTheme.colorScheme.error
+        error == ApiError.LOCATION_DISABLED -> "系统定位未开启，请在系统设置中打开位置服务" to MaterialTheme.colorScheme.error
+        location != null -> "${location.accuracyLabel} · ${location.displayName}" to MaterialTheme.colorScheme.primary
+        else -> "定位中…（${mode.label}）" to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = QuakeIcons.Epicenter,
+            contentDescription = "定位状态",
+            tint = tint,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            modifier = Modifier.weight(1f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(8.dp))
+        TextButton(
+            onClick = if (needPermission) onGrant else onRefresh,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+        ) {
+            Text(if (needPermission) "去授权" else "重新定位", style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 

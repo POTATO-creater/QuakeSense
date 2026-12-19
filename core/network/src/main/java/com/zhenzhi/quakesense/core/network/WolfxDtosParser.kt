@@ -272,6 +272,8 @@ class WolfxDtosParser {
             // double() 内部走 string()：JsonPrimitive 数字的 content 就是数字文本，能正确解析
             latitude = root.double("latitude")?.takeIf { it != 0.0 },
             longitude = root.double("longitude")?.takeIf { it != 0.0 },
+            // geoip 是出口 IP 反查，城市级精度，明确标注避免被误当 GPS
+            source = com.zhenzhi.quakesense.core.common.LocationSource.IP,
         )
     }
 
