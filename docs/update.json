@@ -1,20 +1,17 @@
 {
-  "versionCode": 12,
-  "versionName": "0.1.2",
+  "versionCode": 13,
+  "versionName": "0.1.3",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T10:17:28Z",
+  "publishedAt": "2026-12-19T10:49:47Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.2/QuakeSense-0.1.2.apk",
-  "sha256": "ed2f15794b91d39c3931a2d6391d0b1493da7594048513b7500c0281f9046417",
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.3/QuakeSense-0.1.3.apk",
+  "sha256": "9777e1f12d7acf1d19cf8d4f307302a6fc8468914e57c612c826d8a84d3405d7",
   "sizeBytes": 12509319,
   "changelog": [
-    "新增 GeoNet（新西兰）+ BMKG（印尼）两个免鉴权全球源，老用户自动补齐",
-    "新增历史地震查询：按起止日期+震级查 USGS，结果不写缓存",
-    "新增关注区域：列表「附近」筛选按距离排序显示公里数",
-    "新增提醒规则：最低震级过滤 + 免打扰时段（紧急预警仍放行）",
-    "新增导出地震 CSV + 备份/恢复设置，问题反馈入口",
-    "更新体验：仅 Wi-Fi 下载 + 后台静默下载（下载完仅提示安装）"
+    "修复中国台网只剩一条：按源筛选改为直查该源完整记录（最多 50 条），不再受全局条数截断影响",
+    "修复关闭数据源后主页仍显示：刷新清理已关闭源缓存，列表与地图按当前启用源即时过滤",
+    "新增启用源可见性判定单测（关闭源、未知源、损坏 source 字符串不展示）"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.2"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.3"
 }
