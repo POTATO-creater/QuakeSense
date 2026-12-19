@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">显示最近同步的地震（震度、地点、震级、时间），点击打开震知。</string>
+    <string name="widget_title">震知 · 最近地震</string>
+    <string name="widget_empty">暂无数据，打开应用刷新</string>
+</resources>

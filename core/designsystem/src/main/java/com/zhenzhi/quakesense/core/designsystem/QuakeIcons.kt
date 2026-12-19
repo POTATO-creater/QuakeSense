@@ -311,6 +311,22 @@ object QuakeIcons {
         }
     }
 
+    /** 统计：三根高低不同的柱子 */
+    val Chart: ImageVector by lazy {
+        quakeIcon("QuakeChart") {
+            stroke(1.9f) {
+                moveTo(3.6f, 20.4f)
+                lineTo(20.4f, 20.4f)
+                moveTo(6.6f, 20.4f)
+                lineTo(6.6f, 13.0f)
+                moveTo(12.0f, 20.4f)
+                lineTo(12.0f, 6.4f)
+                moveTo(17.4f, 20.4f)
+                lineTo(17.4f, 10.2f)
+            }
+        }
+    }
+
     /** 盾牌：数据源/隐私分组用 */
     val Shield: ImageVector by lazy {
         quakeIcon("QuakeShield") {

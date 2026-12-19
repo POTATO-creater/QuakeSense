@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,8 +44,16 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
-            QuakeSenseTheme(darkTheme = darkTheme) {
+            QuakeSenseTheme(
+                darkTheme = darkTheme,
+                accentColor = settings.accentColor,
+            ) {
                 QuakeSenseApp(container)
+                // 首帧组合完成后打点并汇总启动耗时（v0.1.4 性能调研）
+                LaunchedEffect(Unit) {
+                    StartupTracer.mark("firstCompose")
+                    StartupTracer.report()
+                }
             }
         }
 

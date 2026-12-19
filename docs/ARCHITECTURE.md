@@ -141,6 +141,32 @@ init {
 6 个全球源条目多，会把 CENC/JMA 挤出截断线；按源筛选若仍从这已截断的结果里过滤，中国台网就只剩最新一条。
 直查该源（最多 50 条）绕开了截断，是正确的修复层级。
 
+### 3.2 v0.1.4 第三批改动地图
+
+体验增强 + 调研，按模块列出改动文件与影响：
+
+| 文件/模块 | 改动 | 影响 / 注意 |
+|---|---|---|
+| `core/common/AccentColor.kt`（新增） | 强调色枚举 + ARGB 色值，放 common 是被 database 与 designsystem 共用 | common 不依赖 Compose，色值用 Long 存 |
+| `core/common/AccessibilityLabels.kt`（新增） | 列表项/图表的 TalkBack 朗读文案纯函数 | 只吃基础类型，便于单测 |
+| `core/common/StartupMetrics.kt`（新增） | 启动耗时分阶段计算纯函数 | 时钟采样在 app 层，纯函数可测 |
+| `core/database/UserPreferences.kt` | `UserSettings` 加 `accentColor`，DataStore key + setter + 导出/导入 JSON | 旧用户无此字段回退品牌红，无需 Room 迁移 |
+| `core/designsystem/Theme.kt` | `QuakeSenseTheme` 加 `accentColor` 参数，按色生成 ColorScheme；震度色阶保持恒定 | 中性色（背景/表面/文字）不变，只覆盖 primary/secondary |
+| `core/designsystem/QuakeIcons.kt` | 新增 `Chart` 统计图标 | 纯代码 ImageVector，无资源 |
+| `feature/stats/`（新增模块） | 统计聚合纯函数 + ViewModel + 自绘图表页 | 读本地缓存，不额外发请求；不引第三方图表库 |
+| `feature/widget/`（新增模块） | AppWidgetProvider + 取数桥 `WidgetDataHolder` | 用 RemoteViews 不用 Glance（省体积）；provider 由 app 层注册，避免循环依赖 |
+| `feature/map/MapLegend.kt`（新增） | 可折叠的震度/震级图例 | 默认折叠，低端机少一次持续绘制 |
+| `feature/list/EarthquakeListScreen.kt` | 顶栏加统计入口；列表行加 `clearAndSetSemantics` 完整语义 | clear 必须放在 clickable 之前，否则 Button role 被清 |
+| `feature/settings/` | 外观区加主题色选择 | 主题色纳入设置备份/恢复 |
+| `app/QuakeApp.kt` | 注册 WidgetDataProvider + 数据变化刷新小组件；启动埋点 | 用 `drop(1)` 跳过首次 Room 发射，避免冷启动无谓刷新 |
+| `app/MainActivity.kt` | 传 accentColor 给主题；首帧启动打点 | — |
+| `app/StartupTracer.kt` / `WidgetProviderAdapter.kt`（新增） | 单调时钟采样 / Repository→widget 取数适配 | 都放 app 层隔离 feature 与底层 |
+| `app/AndroidManifest.xml` | 注册 `LatestQuakeWidget` receiver | exported=false |
+| `docs/PERFORMANCE.md` / `docs/EEW-SOURCES.md`（新增） | 性能内存审查 / EEW 免费源调研 | 调研类产出，本版本不新增 EEW 源 |
+
+**主题色与震度色的边界**：强调色只改 primary/secondary 系列（按钮、选中态、进度条），
+震度色阶 `intensityColor()` 全 App 恒定——用户靠颜色判断危险程度，绝不能随主题变化。
+
 ---
 
 ## 4. 震度模型：两套体系不能混算

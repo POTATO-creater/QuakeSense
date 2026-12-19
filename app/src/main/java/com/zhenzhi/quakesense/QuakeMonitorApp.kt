@@ -27,6 +27,8 @@ import com.zhenzhi.quakesense.feature.map.MapViewModel
 import com.zhenzhi.quakesense.feature.settings.PrivacyPolicyScreen
 import com.zhenzhi.quakesense.feature.settings.SettingsRoute
 import com.zhenzhi.quakesense.feature.settings.SettingsViewModel
+import com.zhenzhi.quakesense.feature.stats.StatsRoute
+import com.zhenzhi.quakesense.feature.stats.StatsViewModel
 import com.zhenzhi.quakesense.feature.station.StationRoute
 import com.zhenzhi.quakesense.feature.station.StationViewModel
 
@@ -62,6 +64,7 @@ fun QuakeSenseApp(container: AppContainer) {
                     onOpenMap = { navController.navigate(Route.MAP) },
                     onOpenStations = { navController.navigate(Route.STATION) },
                     onOpenHistory = { navController.navigate(Route.HISTORY) },
+                    onOpenStats = { navController.navigate(Route.STATS) },
                 )
             }
 
@@ -91,6 +94,19 @@ fun QuakeSenseApp(container: AppContainer) {
                     },
                 )
                 HistoryRoute(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            // ---------------- 地震统计 ----------------
+            composable(Route.STATS) {
+                val viewModel: StatsViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { StatsViewModel(container.repository) }
+                    },
+                )
+                StatsRoute(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
                 )
@@ -188,4 +204,5 @@ object Route {
     const val STATION = "station"
     const val PRIVACY = "privacy"
     const val HISTORY = "history"
+    const val STATS = "stats"
 }

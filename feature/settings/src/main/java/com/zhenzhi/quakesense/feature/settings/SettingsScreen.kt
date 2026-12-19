@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,9 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zhenzhi.quakesense.core.common.AccentColor
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.database.ThemeMode
@@ -97,6 +100,7 @@ fun SettingsRoute(
         onExportSettings = { viewModel.exportSettingsJson() },
         onImportSettings = { viewModel.importSettingsJson(it) },
         onThemeChange = viewModel::setThemeMode,
+        onAccentColorChange = viewModel::setAccentColor,
         onLocationModeChange = viewModel::setLocationMode,
         onCheckUpdate = viewModel::checkUpdate,
         onDownloadUpdate = viewModel::downloadUpdate,
@@ -134,6 +138,7 @@ fun SettingsScreen(
     onExportSettings: suspend () -> String,
     onImportSettings: suspend (String) -> Int,
     onThemeChange: (ThemeMode) -> Unit,
+    onAccentColorChange: (AccentColor) -> Unit,
     onLocationModeChange: (LocationMode) -> Unit,
     onCheckUpdate: () -> Unit,
     onDownloadUpdate: () -> Unit,
@@ -346,6 +351,12 @@ fun SettingsScreen(
 
             // ---------------- 外观 ----------------
             SectionCard(title = "外观", icon = QuakeIcons.Epicenter) {
+                Text(
+                    text = "深浅模式",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { mode ->
                         FilterChip(
@@ -360,6 +371,37 @@ fun SettingsScreen(
                                     },
                                 )
                             },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = "主题强调色",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "只改变按钮、选中态等强调色；震度色阶全 App 恒定，不随主题变化。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccentColor.entries.forEach { color ->
+                        FilterChip(
+                            selected = settings.accentColor == color,
+                            onClick = { onAccentColorChange(color) },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(Color(color.lightPrimary)),
+                                )
+                            },
+                            label = { Text(color.label) },
                         )
                     }
                 }

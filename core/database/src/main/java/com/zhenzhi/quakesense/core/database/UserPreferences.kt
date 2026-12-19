@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.zhenzhi.quakesense.core.common.AccentColor
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.common.parseWatchArea
@@ -160,6 +161,8 @@ data class UserSettings(
     /** 发现新版本后后台静默下载（v0.1.2），下载完仅提示安装不自动装 */
     val silentDownload: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** 主题强调色（v0.1.4），默认品牌红 */
+    val accentColor: AccentColor = AccentColor.CRIMSON,
     /** 用户点了「跳过此版本」的 versionCode，为 0 表示没跳过任何版本 */
     val skippedUpdateVersionCode: Int = 0,
     val lastUpdateCheckAt: Long = 0L,
@@ -208,6 +211,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val WIFI_ONLY_DOWNLOAD = booleanPreferencesKey("wifi_only_download")
         val SILENT_DOWNLOAD = booleanPreferencesKey("silent_download")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val SKIPPED_UPDATE_VERSION_CODE = intPreferencesKey("skipped_update_version_code")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val UPDATE_SOURCE_MODE = stringPreferencesKey("update_source_mode")
@@ -252,6 +256,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             silentDownload = this[Keys.SILENT_DOWNLOAD] ?: false,
             themeMode = runCatching { ThemeMode.valueOf(this[Keys.THEME_MODE] ?: "SYSTEM") }
                 .getOrDefault(ThemeMode.SYSTEM),
+            accentColor = AccentColor.fromKey(this[Keys.ACCENT_COLOR]),
             skippedUpdateVersionCode = this[Keys.SKIPPED_UPDATE_VERSION_CODE] ?: 0,
             lastUpdateCheckAt = this[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
             updateSourceMode = resolveUpdateSourceMode(
@@ -335,6 +340,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }
 
+    suspend fun setAccentColor(color: AccentColor) = edit { it[Keys.ACCENT_COLOR] = color.name }
+
     suspend fun setSkippedUpdateVersionCode(code: Int) =
         edit { it[Keys.SKIPPED_UPDATE_VERSION_CODE] = code }
 
@@ -376,6 +383,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         root.put("wifiOnlyDownload", s.wifiOnlyDownload)
         root.put("silentDownload", s.silentDownload)
         root.put("themeMode", s.themeMode.name)
+        root.put("accentColor", s.accentColor.name)
         root.put("locationMode", s.locationMode.name)
         root.put("updateSourceMode", s.updateSourceMode.name)
         root.put("customUpdateUrl", s.customUpdateUrl)
@@ -428,6 +436,9 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             optBool("silentDownload")?.let { prefs[Keys.SILENT_DOWNLOAD] = it; count++ }
             optString("themeMode")?.let { v ->
                 runCatching { ThemeMode.valueOf(v) }.getOrNull()?.let { prefs[Keys.THEME_MODE] = it.name; count++ }
+            }
+            optString("accentColor")?.let { v ->
+                runCatching { AccentColor.valueOf(v) }.getOrNull()?.let { prefs[Keys.ACCENT_COLOR] = it.name; count++ }
             }
             optString("locationMode")?.let { v ->
                 runCatching { LocationMode.valueOf(v) }.getOrNull()?.let { prefs[Keys.LOCATION_MODE] = it.name; count++ }

@@ -2,6 +2,7 @@ package com.zhenzhi.quakesense.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zhenzhi.quakesense.core.common.AccentColor
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.data.EarthquakeRepository
@@ -99,6 +100,10 @@ class SettingsViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    fun setAccentColor(color: AccentColor) {
+        viewModelScope.launch { preferences.setAccentColor(color) }
     }
 
     fun setLocationMode(mode: LocationMode) {

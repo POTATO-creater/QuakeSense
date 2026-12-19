@@ -3,6 +3,9 @@ package com.zhenzhi.quakesense
 import android.app.Application
 import android.content.ComponentCallbacks2
 import com.zhenzhi.quakesense.core.common.AppLog
+import com.zhenzhi.quakesense.feature.widget.LatestQuakeWidget
+import com.zhenzhi.quakesense.feature.widget.WidgetDataHolder
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -20,8 +23,19 @@ class QuakeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        StartupTracer.mark("appOnCreate")
         AppLog.verbose = BuildConfig.DEBUG
         container = AppContainer(this)
+        StartupTracer.mark("containerReady")
+
+        // 桌面小组件：注册取数桥，数据变化后主动刷新所有小组件（v0.1.4）
+        WidgetDataHolder.register(WidgetProviderAdapter(container.repository))
+        container.applicationScope.launch {
+            // drop(1) 跳过首次订阅时 Room 立即发出的当前缓存，避免冷启动无谓刷新一次
+            container.repository.observeEarthquakes(limit = 3).drop(1).collect {
+                LatestQuakeWidget.refreshAll(applicationContext)
+            }
+        }
     }
 
     override fun onTrimMemory(level: Int) {

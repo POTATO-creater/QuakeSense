@@ -140,10 +140,12 @@ dependencies {
     implementation(project(":feature:list"))
     implementation(project(":feature:detail"))
     implementation(project(":feature:history"))
+    implementation(project(":feature:stats"))
     implementation(project(":feature:eew"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:map"))
     implementation(project(":feature:station"))
+    implementation(project(":feature:widget"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.zhenzhi.quakesense.core.common.AccentColor
 
 // ============================================================================
 // 基础色板
@@ -18,13 +19,8 @@ val BrandRed = Color(0xFFE5484D)
 val BrandRedDark = Color(0xFFB3242A)
 val BrandAmber = Color(0xFFFFB020)
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFF6B6E),
-    onPrimary = Color(0xFF3A0A0C),
-    primaryContainer = Color(0xFF5C1518),
-    onPrimaryContainer = Color(0xFFFFDAD9),
-    secondary = Color(0xFFFFB020),
-    onSecondary = Color(0xFF3D2A00),
+// 背景/表面/文字色：与强调色无关，明暗模式各一套，保证已验证过的对比度。
+private val DarkNeutrals = darkColorScheme(
     background = Color(0xFF0F1216),
     onBackground = Color(0xFFE6E8EB),
     surface = Color(0xFF151A20),
@@ -36,13 +32,7 @@ private val DarkColors = darkColorScheme(
     onError = Color(0xFF3A0A0C),
 )
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFFC2292E),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDAD9),
-    onPrimaryContainer = Color(0xFF410005),
-    secondary = Color(0xFF8A5A00),
-    onSecondary = Color.White,
+private val LightNeutrals = lightColorScheme(
     background = Color(0xFFFAFAFB),
     onBackground = Color(0xFF16191D),
     surface = Color(0xFFFFFFFF),
@@ -54,13 +44,35 @@ private val LightColors = lightColorScheme(
     onError = Color.White,
 )
 
+/**
+ * 按强调色组装深色配色：只覆盖 primary/secondary 系列，其余沿用中性色。
+ * copy() 保证 error/background 等不被强调色意外改动。
+ */
+private fun darkSchemeFor(accent: AccentColor) = DarkNeutrals.copy(
+    primary = Color(accent.darkPrimary),
+    onPrimary = Color(accent.darkOnPrimary),
+    primaryContainer = Color(accent.darkPrimaryContainer),
+    onPrimaryContainer = Color(accent.darkOnPrimaryContainer),
+    secondary = Color(accent.darkSecondary),
+    onSecondary = Color(accent.darkOnSecondary),
+)
+
+private fun lightSchemeFor(accent: AccentColor) = LightNeutrals.copy(
+    primary = Color(accent.lightPrimary),
+    onPrimary = Color(accent.lightOnPrimary),
+    primaryContainer = Color(accent.lightPrimaryContainer),
+    onPrimaryContainer = Color(accent.lightOnPrimaryContainer),
+    secondary = Color(accent.lightSecondary),
+    onSecondary = Color(accent.lightOnSecondary),
+)
+
 // ============================================================================
 // 震度色阶
 //
 // 0~6 共 7 档，对应 SeismicIntensity.tier：
 //   0 不明/无感   1 微震   2 轻震   3 中震   4 强震   5 甚强   6 剧烈
 // 这套色序参考了中日两国通用的震度配色直觉：黄→橙→红→深红，
-// 不要随意调整顺序，用户靠颜色判断危险程度。
+// 不随强调色变化——用户靠颜色判断危险程度，必须全 App 恒定。
 // ============================================================================
 
 private val IntensityTierColors = listOf(
@@ -99,17 +111,19 @@ private val QuakeTypography = androidx.compose.material3.Typography(
 
 /**
  * 全 App 唯一主题入口。
- * 切换暗色只改 [darkTheme]，不要在各个页面里写死颜色。
+ * 切换暗色只改 [darkTheme]，强调色只改 [accentColor]，不要在各个页面里写死颜色。
  *
- * @param forceDark 设置页里用户手动选了「深色」时传 true
+ * @param darkTheme 设置页里用户手动选了「深色」时传 true
+ * @param accentColor 设置页里用户选的强调色，默认品牌红（保持老用户升级后观感不变）
  */
 @Composable
 fun QuakeSenseTheme(
     darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
+    accentColor: AccentColor = AccentColor.CRIMSON,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = if (darkTheme) darkSchemeFor(accentColor) else lightSchemeFor(accentColor),
         typography = QuakeTypography,
         content = content,
     )

@@ -44,6 +44,19 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- 桌面小组件：显示最近地震（v0.1.4） -->
+        <receiver
+            android:name="com.zhenzhi.quakesense.feature.widget.LatestQuakeWidget"
+            android:exported="false"
+            android:label="@string/widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_info" />
+        </receiver>
+
         <!-- 应用内更新：APK 安装需要 FileProvider 暴露文件 URI -->
         <provider
             android:name="androidx.core.content.FileProvider"

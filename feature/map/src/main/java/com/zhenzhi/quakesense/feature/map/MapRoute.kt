@@ -75,6 +75,8 @@ fun MapRoute(
     // 时钟单独 collect：每秒只重组时间条，不触发地图 Marker 重建
     val clock by viewModel.clock.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Earthquake?>(null) }
+    // 图例默认折叠，低端机也少一次持续绘制
+    var legendExpanded by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -123,6 +125,8 @@ fun MapRoute(
         onRefreshLocation = viewModel::refreshLocation,
         onRequestLocationPermission = ::requestLocationPermission,
         hasLocationPermission = ::hasLocationPermission,
+        legendExpanded = legendExpanded,
+        onToggleLegend = { legendExpanded = !legendExpanded },
         modifier = modifier,
     )
 }
@@ -145,6 +149,8 @@ internal fun MapScreen(
     onRefreshLocation: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     hasLocationPermission: () -> Boolean,
+    legendExpanded: Boolean,
+    onToggleLegend: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -206,6 +212,15 @@ internal fun MapScreen(
                         onMarkerClick = onSelect,
                         modifier = Modifier.fillMaxSize(),
                     )
+                }
+
+                // 震度/震级图例：浮在地图右下角，默认折叠
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp),
+                ) {
+                    MapLegend(expanded = legendExpanded, onToggle = onToggleLegend)
                 }
             }
         }

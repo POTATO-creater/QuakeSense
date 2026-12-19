@@ -33,11 +33,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zhenzhi.quakesense.core.common.AccessibilityLabels
 import com.zhenzhi.quakesense.core.common.Formatters
 import com.zhenzhi.quakesense.core.common.SeismicIntensity
 import com.zhenzhi.quakesense.core.common.TimeFormats
@@ -65,6 +68,7 @@ fun EarthquakeListRoute(
     onOpenMap: () -> Unit,
     onOpenStations: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +82,7 @@ fun EarthquakeListRoute(
         onOpenMap = onOpenMap,
         onOpenStations = onOpenStations,
         onOpenHistory = onOpenHistory,
+        onOpenStats = onOpenStats,
         modifier = modifier,
     )
 }
@@ -94,6 +99,7 @@ fun EarthquakeListScreen(
     onOpenMap: () -> Unit,
     onOpenStations: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -130,6 +136,11 @@ fun EarthquakeListScreen(
                         icon = QuakeIcons.Clock,
                         contentDescription = "历史查询",
                         onClick = onOpenHistory,
+                    )
+                    IconActionButton(
+                        icon = QuakeIcons.Chart,
+                        contentDescription = "地震统计",
+                        onClick = onOpenStats,
                     )
                     IconActionButton(
                         icon = QuakeIcons.Magnitude,
@@ -287,9 +298,22 @@ private fun NearbyDistanceRow(current: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun EarthquakeRow(quake: Earthquake, distanceKm: Double? = null, onClick: () -> Unit) {
+    // TalkBack 一次读完一整条，而不是逐字段蹦碎片（v0.1.4 无障碍）
+    val rowDescription = AccessibilityLabels.quakeRow(
+        place = quake.place,
+        intensityLabel = if (quake.intensity.isKnown) quake.intensity.displayName else "",
+        magnitudeText = Formatters.magnitude(quake.magnitudeRaw),
+        depthText = Formatters.depth(quake.depthRaw),
+        sourceName = quake.source.displayName,
+        timeText = TimeFormats.toRelative(quake.originTime),
+        distanceKm = distanceKm?.toInt(),
+        autoMeasured = !quake.isReviewed,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // clear 必须在 clickable 之前，这样 clickable 的 Button role 不被清除
+            .clearAndSetSemantics { contentDescription = rowDescription }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,4 +1,4 @@
-# 震知 QuakeSense（v0.1.3 正式版）
+# 震知 QuakeSense（v0.1.4 正式版）
 
 [![CI](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml/badge.svg)](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml)
 
@@ -23,6 +23,10 @@
 | 关注区域 | 从内置城市列表增删关注点，列表「附近」筛选按距离排序并显示距关注点公里数 |
 | 提醒规则 | 通知最低震级过滤 + 免打扰时段（支持跨午夜，紧急预警仍放行） |
 | 数据导出 | 导出地震记录 CSV、备份/恢复设置为 JSON（仅本机处理，不上传） |
+| 地震统计 | 列表顶栏入口，基于本地缓存展示近 7 天频次、震级分布、来源占比、平均/最大震级（纯自绘轻量图表） |
+| 主题色 | 设置 → 外观可选 4 套强调色（红/蓝/绿/紫），明暗通用；震度色阶恒定不随主题变化 |
+| 地图图例 | 地图右下角可折叠图例，说明颜色=震度、圆点大小=震级 |
+| 桌面小组件 | 「最近地震」小组件显示最近 3 条地震，点击打开应用，随刷新自动更新 |
 | 地震详情 | 震度/烈度、震级、深度、震中坐标、发布机构、测定状态 |
 | 震中地图 | osmdroid 展示全部震中（自绘靶心标记：颜色=震度、半径=震级），点击看信息卡；可从列表顶栏或详情页进入并定位；无 API Key、瓦片可离线缓存 |
 | 用户位置 | 地图页蓝色定位点，设置页可切换「系统定位（GPS/网络，米级精度，需授权）」或「IP 粗定位（geoip.php，城市级，免权限）」；如实标注来源与精度 |
@@ -111,6 +115,14 @@ QuakeSense/
 │   ├── station/                测站监测（详见 docs/SEISJS.md）
 │   │   ├── StationViewModel.kt 页面可见才连接 + 筛选 + 搜索
 │   │   └── StationScreen.kt    统计条 + 卡片列表 + 详情弹层
+│   ├── history/                历史地震查询（USGS FDSN 时间窗）
+│   ├── stats/                  地震统计（v0.1.4）
+│   │   ├── QuakeStats.kt       统计聚合纯函数（近7天频次/震级分布/来源占比）
+│   │   ├── StatsViewModel.kt   读本地缓存快照
+│   │   └── StatsScreen.kt      自绘轻量图表
+│   ├── widget/                 桌面小组件（v0.1.4）
+│   │   ├── LatestQuakeWidget.kt AppWidgetProvider
+│   │   └── WidgetDataHolder.kt 取数桥（app 层注册 provider）
 │   └── settings/               设置页（含检查更新入口）
 │
 ├── .github/workflows/

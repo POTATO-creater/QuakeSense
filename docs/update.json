@@ -1,17 +1,21 @@
 {
-  "versionCode": 13,
-  "versionName": "0.1.3",
+  "versionCode": 14,
+  "versionName": "0.1.4",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T10:49:47Z",
+  "publishedAt": "2026-12-19T13:26:04Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.3/QuakeSense-0.1.3.apk",
-  "sha256": "9777e1f12d7acf1d19cf8d4f307302a6fc8468914e57c612c826d8a84d3405d7",
-  "sizeBytes": 12509319,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.4/QuakeSense-0.1.4.apk",
+  "sha256": "5496fef68c8b3ab818f3a865e4742a4e5f4d7449e1ccd75ceca91d674b42bc8e",
+  "sizeBytes": 12561175,
   "changelog": [
-    "修复中国台网只剩一条：按源筛选改为直查该源完整记录（最多 50 条），不再受全局条数截断影响",
-    "修复关闭数据源后主页仍显示：刷新清理已关闭源缓存，列表与地图按当前启用源即时过滤",
-    "新增启用源可见性判定单测（关闭源、未知源、损坏 source 字符串不展示）"
+    "地震统计：基于本地缓存展示近7天频次、震级分布、来源占比、平均/最大震级",
+    "自定义主题色：4套强调色（红/蓝/绿/紫），明暗通用，震度色阶恒定",
+    "地图图例：可折叠说明颜色=震度、圆点大小=震级",
+    "桌面小组件：显示最近3条地震，点击打开应用",
+    "无障碍：列表项合并为完整朗读语义，图标按钮保持48dp触控目标",
+    "启动耗时埋点与性能/内存审查、EEW免费源调研报告",
+    "全量单测通过"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.3"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.4"
 }
