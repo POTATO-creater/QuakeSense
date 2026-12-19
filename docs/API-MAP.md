@@ -27,6 +27,9 @@
 | EMSC 全球地震列表 | `GET https://www.seismicportal.eu/fdsnws/event/1/query` | `GlobalQuakeApi.emscQuery()` → `parseEmsc()` | 已接入，免鉴权 |
 | 中国台湾地区地震列表 | `GET https://api.core.exptech.dev/api/v2/eq/report` | `GlobalQuakeApi.expTechReports()` → `parseExpTech()` | 已接入，免鉴权，ExpTech 转发 |
 | 中国香港天文台地震速报 | `GET https://data.weather.gov.hk/weatherAPI/opendata/earthquake.php` | `GlobalQuakeApi.hkoEarthquakes()` → `parseHko()` | 已接入，免鉴权，仅 M6+ |
+| 新西兰 GeoNet 地震目录 | `GET https://api.geonet.org.nz/quake?MMI=3` | `GlobalQuakeApi.geoNetQuakes()` → `parseGeoNet()` | v0.1.2 接入，免鉴权，过滤 `quality=deleted` |
+| 印尼 BMKG 有感地震 | `GET https://data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json` | `GlobalQuakeApi.bmkgQuakes()` → `parseBmkg()` | v0.1.2 接入，免鉴权，印尼语地名保留原文 |
+| USGS 历史查询 | `GET https://earthquake.usgs.gov/fdsnws/event/1/query?starttime=...&endtime=...&minmagnitude=...&limit=...` | `GlobalQuakeApi.historyQueryUrl()` → `queryHistory()` → `parseUsgs()` | v0.1.2 接入，历史查询页用，结果不落库 |
 
 ---
 

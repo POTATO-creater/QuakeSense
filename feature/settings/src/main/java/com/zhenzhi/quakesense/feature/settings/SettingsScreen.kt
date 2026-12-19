@@ -1,6 +1,7 @@
 package com.zhenzhi.quakesense.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zhenzhi.quakesense.core.common.LocationMode
+import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.database.ThemeMode
 import com.zhenzhi.quakesense.core.database.UpdateSourceMode
 import com.zhenzhi.quakesense.core.database.UserSettings
@@ -57,6 +65,7 @@ fun SettingsRoute(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenFeedback: () -> Unit,
     onEewToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,6 +78,7 @@ fun SettingsRoute(
         currentVersionName = viewModel.currentVersionName,
         onBack = onBack,
         onOpenPrivacy = onOpenPrivacy,
+        onOpenFeedback = onOpenFeedback,
         onToggleSource = viewModel::toggleSource,
         onEewToggle = { enabled ->
             viewModel.setEewEnabled(enabled)
@@ -76,6 +86,16 @@ fun SettingsRoute(
         },
         onNotifyToggle = viewModel::setNotifyEnabled,
         onTierChange = viewModel::setMinNotifyTier,
+        onMinMagnitudeChange = viewModel::setMinNotifyMagnitude,
+        onQuietEnabledChange = viewModel::setQuietHoursEnabled,
+        onQuietHoursChange = viewModel::setQuietHours,
+        onAddWatchArea = viewModel::addWatchArea,
+        onRemoveWatchArea = viewModel::removeWatchArea,
+        onWifiOnlyChange = viewModel::setWifiOnlyDownload,
+        onSilentDownloadChange = viewModel::setSilentDownload,
+        onExportCsv = { viewModel.exportCsv() },
+        onExportSettings = { viewModel.exportSettingsJson() },
+        onImportSettings = { viewModel.importSettingsJson(it) },
         onThemeChange = viewModel::setThemeMode,
         onLocationModeChange = viewModel::setLocationMode,
         onCheckUpdate = viewModel::checkUpdate,
@@ -98,10 +118,21 @@ fun SettingsScreen(
     currentVersionName: String,
     onBack: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenFeedback: () -> Unit,
     onToggleSource: (QuakeSource, Boolean) -> Unit,
     onEewToggle: (Boolean) -> Unit,
     onNotifyToggle: (Boolean) -> Unit,
     onTierChange: (Int) -> Unit,
+    onMinMagnitudeChange: (Float) -> Unit,
+    onQuietEnabledChange: (Boolean) -> Unit,
+    onQuietHoursChange: (Int, Int) -> Unit,
+    onAddWatchArea: (WatchArea) -> Unit,
+    onRemoveWatchArea: (WatchArea) -> Unit,
+    onWifiOnlyChange: (Boolean) -> Unit,
+    onSilentDownloadChange: (Boolean) -> Unit,
+    onExportCsv: suspend () -> String,
+    onExportSettings: suspend () -> String,
+    onImportSettings: suspend (String) -> Int,
     onThemeChange: (ThemeMode) -> Unit,
     onLocationModeChange: (LocationMode) -> Unit,
     onCheckUpdate: () -> Unit,
@@ -196,7 +227,120 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "最低震级：${String.format(java.util.Locale.US, "%.1f", settings.minNotifyMagnitude)}" +
+                        if (settings.minNotifyMagnitude == 0f) "（不过滤）" else " 以上",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Slider(
+                    value = settings.minNotifyMagnitude,
+                    onValueChange = { onMinMagnitudeChange((it * 10).toInt() / 10f) },
+                    valueRange = 0f..8f,
+                    steps = 16,
+                    enabled = settings.eewEnabled && settings.notifyEnabled,
+                )
+                Text(
+                    text = "进一步按震级过滤。0 表示只看震度，不额外限制震级。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    title = "免打扰时段",
+                    subtitle = "时段内只提醒紧急预警，其余静默记录",
+                    checked = settings.quietHoursEnabled,
+                    onCheckedChange = onQuietEnabledChange,
+                )
+                if (settings.quietHoursEnabled) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "免打扰：${settings.quietStartHour}:00 — ${settings.quietEndHour}:00（支持跨午夜）",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = settings.quietStartHour == 23 && settings.quietEndHour == 7,
+                            onClick = { onQuietHoursChange(23, 7) },
+                            label = { Text("23:00–07:00") },
+                        )
+                        FilterChip(
+                            selected = settings.quietStartHour == 22 && settings.quietEndHour == 6,
+                            onClick = { onQuietHoursChange(22, 6) },
+                            label = { Text("22:00–06:00") },
+                        )
+                        FilterChip(
+                            selected = settings.quietStartHour == 1 && settings.quietEndHour == 6,
+                            onClick = { onQuietHoursChange(1, 6) },
+                            label = { Text("01:00–06:00") },
+                        )
+                    }
+                }
             }
+
+            Spacer(Modifier.height(12.dp))
+
+            // ---------------- 关注区域 ----------------
+            SectionCard(title = "关注区域", icon = QuakeIcons.Location) {
+                Text(
+                    text = "添加关注的城市后，地震列表可用「附近」筛选，按距离排序优先显示你关心的地震。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                if (settings.watchAreas.isEmpty()) {
+                    Text(
+                        text = "尚未添加关注区域",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    settings.watchAreas.forEach { area ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(area.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { onRemoveWatchArea(area) }) { Text("移除") }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "添加城市：",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    WatchArea.PRESET_CITIES.forEach { city ->
+                        FilterChip(
+                            selected = city in settings.watchAreas,
+                            onClick = {
+                                if (city in settings.watchAreas) onRemoveWatchArea(city) else onAddWatchArea(city)
+                            },
+                            label = { Text(city.name) },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // ---------------- 数据 ----------------
+            DataSection(
+                onExportCsv = onExportCsv,
+                onExportSettings = onExportSettings,
+                onImportSettings = onImportSettings,
+            )
 
             Spacer(Modifier.height(12.dp))
 
@@ -272,6 +416,10 @@ fun SettingsScreen(
                 onCustomUpdateUrlChange = onCustomUpdateUrlChange,
                 onUpdateProxyPrefixChange = onUpdateProxyPrefixChange,
                 onUpdateSourceModeChange = onUpdateSourceModeChange,
+                wifiOnlyDownload = settings.wifiOnlyDownload,
+                silentDownload = settings.silentDownload,
+                onWifiOnlyChange = onWifiOnlyChange,
+                onSilentDownloadChange = onSilentDownloadChange,
             )
 
             Spacer(Modifier.height(12.dp))
@@ -285,6 +433,7 @@ fun SettingsScreen(
                 InfoLine("项目性质", "个人学习项目 · 非官方应用")
                 Spacer(Modifier.height(4.dp))
                 TextButton(onClick = onOpenPrivacy) { Text("隐私政策") }
+                TextButton(onClick = onOpenFeedback) { Text("问题反馈") }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "本应用的预警与地震信息仅供参考，不构成任何安全保证。" +
@@ -314,6 +463,10 @@ private fun UpdateSection(
     onCustomUpdateUrlChange: (String) -> Unit,
     onUpdateProxyPrefixChange: (String) -> Unit,
     onUpdateSourceModeChange: (UpdateSourceMode) -> Unit,
+    wifiOnlyDownload: Boolean,
+    silentDownload: Boolean,
+    onWifiOnlyChange: (Boolean) -> Unit,
+    onSilentDownloadChange: (Boolean) -> Unit,
 ) {
     // 输入框用本地 state 承接，失焦/点保存时才写入 DataStore，避免每敲一个字就写盘
     var urlDraft by remember(customUpdateUrl) {
@@ -349,6 +502,21 @@ private fun UpdateSection(
                 else -> TextButton(onClick = onCheck) { Text("检查更新") }
             }
         }
+
+        Spacer(Modifier.height(12.dp))
+        SwitchRow(
+            title = "仅 Wi-Fi 下载",
+            subtitle = "避免用移动流量下载安装包",
+            checked = wifiOnlyDownload,
+            onCheckedChange = onWifiOnlyChange,
+        )
+        Spacer(Modifier.height(8.dp))
+        SwitchRow(
+            title = "后台静默下载",
+            subtitle = "发现新版本自动下载，完成后仅提示安装",
+            checked = silentDownload,
+            onCheckedChange = onSilentDownloadChange,
+        )
 
         when (state) {
             is UpdateUiState.UpToDate -> {
@@ -543,6 +711,8 @@ private val DATA_SOURCE_OPTIONS: List<Pair<QuakeSource, String>> = listOf(
     QuakeSource.EMSC to "EMSC · 全球/欧洲 · 免鉴权 · FDSN 标准",
     QuakeSource.CWA to "中国台湾地区 · ExpTech 转发 · 免鉴权",
     QuakeSource.HKO to "中国香港天文台 · 全球 M6+ 速报 · 免鉴权",
+    QuakeSource.GEONET to "新西兰 GeoNet · MMI 震度 · 免鉴权",
+    QuakeSource.BMKG to "印尼 BMKG · 有感地震 · 免鉴权",
     QuakeSource.SC to "四川 · 仅实时预警 · UTC+8",
     QuakeSource.FJ to "福建 · 仅实时预警 · UTC+8",
     QuakeSource.CQ to "重庆 · 仅实时预警 · UTC+8",
@@ -576,6 +746,98 @@ private fun SwitchRow(
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+/**
+ * 数据卡片（v0.1.2）：导出 CSV、备份/恢复设置。
+ * 导出走 ACTION_SEND 分享文本（用户可存到网盘/文件管理器），导入走 SAF GetContent 读文本。
+ */
+@Composable
+private fun DataSection(
+    onExportCsv: suspend () -> String,
+    onExportSettings: suspend () -> String,
+    onImportSettings: suspend (String) -> Int,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var toastText by remember { mutableStateOf<String?>(null) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                toastText = "读取文件失败"
+            } else {
+                val count = onImportSettings(text)
+                toastText = if (count > 0) "已恢复 $count 项设置" else "文件格式不正确，未做更改"
+            }
+        }
+    }
+
+    fun shareText(content: String, type: String, subject: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            this.type = type
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, content)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    SectionCard(title = "数据", icon = QuakeIcons.Shield) {
+        Text(
+            text = "导出本地地震记录为 CSV，或备份/恢复设置。数据只在本机处理，不上传。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        PrimaryButton(
+            text = "导出地震记录 CSV",
+            onClick = {
+                scope.launch {
+                    val csv = onExportCsv()
+                    if (csv.lines().size <= 1) {
+                        toastText = "暂无地震记录可导出"
+                    } else {
+                        shareText(csv, "text/csv", "震知地震记录")
+                    }
+                }
+            },
+            icon = QuakeIcons.Download,
+            enabled = true,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.OutlinedButton(
+                onClick = {
+                    scope.launch { shareText(onExportSettings(), "application/json", "震知设置备份") }
+                },
+                modifier = Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)),
+            ) {
+                Text("备份设置")
+            }
+            androidx.compose.material3.OutlinedButton(
+                onClick = { importLauncher.launch("application/json") },
+                modifier = Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)),
+            ) {
+                Text("恢复设置")
+            }
+        }
+        if (toastText != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = toastText!!,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

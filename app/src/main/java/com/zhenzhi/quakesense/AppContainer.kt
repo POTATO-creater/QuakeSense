@@ -58,8 +58,8 @@ class AppContainer(private val context: Context) {
     private val globalParser = GlobalQuakeParser()
 
     private val remoteDataSource = WolfxRemoteDataSource(wolfxApi, parser, dispatchers)
-    /** 全球/地区免费源：USGS / EMSC / CWA(ExpTech) / HKO，免鉴权 */
-    private val globalRemoteDataSource = GlobalQuakeRemoteDataSource(globalQuakeApi, globalParser, dispatchers)
+    /** 全球/地区免费源：USGS / EMSC / CWA(ExpTech) / HKO / GeoNet / BMKG，免鉴权 */
+    val globalRemoteDataSource = GlobalQuakeRemoteDataSource(globalQuakeApi, globalParser, dispatchers)
 
     // ---------------- 设备能力 ----------------
     /** 安卓系统定位（GPS + 网络，无 GMS 依赖）；用 applicationContext 避免持有 Activity */

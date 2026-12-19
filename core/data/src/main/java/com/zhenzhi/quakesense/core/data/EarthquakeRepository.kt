@@ -71,6 +71,8 @@ class EarthquakeRepository(
         // v0.0.8 一次性迁移：老用户升级后把 4 个全球源并入选择（幂等、只执行一次）。
         // 必须在读 sources 之前完成，否则首次刷新仍按旧选择拉取，全球源依旧没数据。
         preferences.migrateGlobalSourcesOnce()
+        // v0.1.2 一次性迁移：老用户升级后把 GeoNet/BMKG 并入选择（幂等、只执行一次）
+        preferences.migrateNewSourcesOnceV012()
         val currentSettings = preferences.settings.first()
         val allSources = currentSettings.sources.toList()
 
@@ -134,7 +136,8 @@ class EarthquakeRepository(
                     is ApiResult.Success -> listOfNotNull(r.data)
                     is ApiResult.Failure -> return@withContext r
                 }
-            QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO -> {
+            QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO,
+            QuakeSource.GEONET, QuakeSource.BMKG -> {
                 val gr = globalRemote ?: return@withContext ApiResult.Failure(
                     ApiError.UNKNOWN, "全球数据源未初始化",
                 )
@@ -213,4 +216,30 @@ class EarthquakeRepository(
     }
 
     suspend fun clearCache() = withContext(dispatchers.io) { dao.clear() }
+
+    /**
+     * 导出全部缓存为 CSV（v0.1.2）。表头固定，字段含来源、震级、震度、发震时刻等。
+     * 走 IO 线程读库，转义规则见 [csvEscape]（纯函数，便于单测）。
+     */
+    suspend fun exportCsv(): String = withContext(dispatchers.io) {
+        val rows = dao.all()
+        val sb = StringBuilder()
+        sb.append("id,source,event_id,place,magnitude,depth,intensity,intensity_scale,origin_time,report_time,info\n")
+        for (e in rows) {
+            sb.append(listOf(
+                e.id, e.source, e.eventId, e.place, e.magnitudeRaw, e.depthRaw,
+                e.intensityRaw, e.intensityScale,
+                e.originTime?.let { java.time.Instant.ofEpochMilli(it).toString() }.orEmpty(),
+                e.reportTime?.let { java.time.Instant.ofEpochMilli(it).toString() }.orEmpty(),
+                e.info,
+            ).joinToString(",") { csvEscape(it) }).append('\n')
+        }
+        sb.toString()
+    }
+}
+
+/** CSV 字段转义：含逗号/引号/换行时用双引号包裹，内部引号 doubled。 */
+fun csvEscape(value: String): String {
+    val needsQuote = value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')
+    return if (needsQuote) "\"${value.replace("\"", "\"\"")}\"" else value
 }

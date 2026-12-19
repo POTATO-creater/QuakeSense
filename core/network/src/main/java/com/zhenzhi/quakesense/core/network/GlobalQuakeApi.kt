@@ -35,6 +35,14 @@ interface GlobalQuakeApi {
     @GET
     suspend fun hkoEarthquakes(@Url url: String): String
 
+    /** GeoNet 新西兰地震目录（GeoJSON FeatureCollection） */
+    @GET
+    suspend fun geoNetQuakes(@Url url: String): String
+
+    /** BMKG 印尼地震目录（Infogempa.gempa 对象或数组） */
+    @GET
+    suspend fun bmkgQuakes(@Url url: String): String
+
     companion object {
         private val FDSN_TIME: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss").withZone(ZoneOffset.UTC)
@@ -54,8 +62,38 @@ interface GlobalQuakeApi {
                 "&orderby=time&limit=50&minmagnitude=4.5"
         }
 
+        /** GeoNet：MMI>=3 的近期地震，GeoJSON；quality=deleted 的条目由解析器过滤 */
+        const val URL_GEONET = "https://api.geonet.org.nz/quake?MMI=3"
+
+        /** BMKG：有感地震列表，Infogempa.gempa 对象或数组 */
+        const val URL_BMKG = "https://data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json"
+
         const val URL_EMSC = "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=50&minmagnitude=4&orderby=time"
         const val URL_EXPTECH = "https://api.core.exptech.dev/api/v2/eq/report?limit=30"
         const val URL_HKO = "https://data.weather.gov.hk/weatherAPI/opendata/earthquake.php?dataType=qem&lang=sc"
+
+        /**
+         * 历史查询（USGS FDSN Event）。按起止日期 + 最小震级 + 条数上限查询，
+         * 用于「历史查询」功能；与实时刷新用的 [usgsQueryUrl] 共用同一端点，但时间窗由用户指定。
+         *
+         * @param startMs 起始时刻（含）
+         * @param endMs 结束时刻（含）
+         * @param minMagnitude 最小震级，过滤小震减少返回体
+         * @param limit 最多返回条数，按时间倒序
+         */
+        fun historyQueryUrl(
+            startMs: Long,
+            endMs: Long,
+            minMagnitude: Double,
+            limit: Int = 200,
+        ): String {
+            val start = FDSN_TIME.format(Instant.ofEpochMilli(startMs))
+            val end = FDSN_TIME.format(Instant.ofEpochMilli(endMs))
+            val mag = minMagnitude.coerceIn(0.0, 9.9)
+            val cap = limit.coerceIn(1, 20000)
+            return "https://earthquake.usgs.gov/fdsnws/event/1/query" +
+                "?format=geojson&starttime=$start&endtime=$end" +
+                "&orderby=time&limit=$cap&minmagnitude=${String.format(java.util.Locale.US, "%.1f", mag)}"
+        }
     }
 }

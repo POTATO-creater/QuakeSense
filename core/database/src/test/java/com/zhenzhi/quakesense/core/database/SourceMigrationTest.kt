@@ -61,4 +61,52 @@ class SourceMigrationTest {
         val second = mergeSourcesForMigration(first.map { it.name }.toSet())
         assertEquals(first, second)
     }
+
+    // ---------------- v0.1.2 新增源迁移 ----------------
+
+    @Test
+    fun `v012 老用户补齐 GeoNet 与 BMKG 且保留原选择`() {
+        val stored = setOf("CENC", "JMA", "USGS", "EMSC", "CWA", "HKO")
+        val merged = mergeSourcesForMigrationV012(stored)
+        assertTrue(QuakeSource.GEONET in merged)
+        assertTrue(QuakeSource.BMKG in merged)
+        assertTrue(setOf(QuakeSource.CENC, QuakeSource.JMA, QuakeSource.USGS).all { it in merged })
+        assertEquals(8, merged.size)
+    }
+
+    @Test
+    fun `v012 空或非法存储回退到新装默认（已含新源）`() {
+        assertEquals(DEFAULT_SOURCES, mergeSourcesForMigrationV012(null))
+        assertEquals(DEFAULT_SOURCES, mergeSourcesForMigrationV012(emptySet()))
+        assertEquals(DEFAULT_SOURCES, mergeSourcesForMigrationV012(setOf("BOGUS")))
+        assertTrue(QuakeSource.GEONET in DEFAULT_SOURCES)
+        assertTrue(QuakeSource.BMKG in DEFAULT_SOURCES)
+    }
+
+    @Test
+    fun `v012 迁移幂等`() {
+        val first = mergeSourcesForMigrationV012(setOf("CENC", "JMA"))
+        val second = mergeSourcesForMigrationV012(first.map { it.name }.toSet())
+        assertEquals(first, second)
+    }
+
+    // ---------------- 免打扰时段判定 ----------------
+
+    @Test
+    fun `免打扰同小时段视为不启用`() {
+        org.junit.Assert.assertFalse(isQuietHour(10, 10, 10))
+    }
+
+    @Test
+    fun `免打扰普通区间 start小于end`() {
+        org.junit.Assert.assertTrue(isQuietHour(23, 22, 6)) // 跨午夜
+        org.junit.Assert.assertTrue(isQuietHour(1, 22, 6))
+        org.junit.Assert.assertFalse(isQuietHour(10, 22, 6))
+    }
+
+    @Test
+    fun `免打扰白天区间`() {
+        org.junit.Assert.assertTrue(isQuietHour(12, 12, 13))
+        org.junit.Assert.assertFalse(isQuietHour(14, 12, 13))
+    }
 }

@@ -215,6 +215,105 @@ class GlobalQuakeParser(
     }
 
     // ------------------------------------------------------------------
+    // GeoNet：新西兰地震目录（GeoJSON FeatureCollection，时间 RFC3339，震度 MMI 整数）
+    // ------------------------------------------------------------------
+    fun parseGeoNet(raw: String): List<Earthquake> {
+        val root = parseRoot(raw) ?: return emptyList()
+        val features = root.array("features") ?: return emptyList()
+        return features.mapNotNull { element ->
+            runCatching { parseGeoNetFeature(element as? JsonObject ?: return@runCatching null) }
+                .getOrNull()
+        }
+            .sortedByDescending { it.originTime }
+            .take(USGS_MAX_ITEMS)
+    }
+
+    private fun parseGeoNetFeature(feature: JsonObject): Earthquake? {
+        val props = feature.obj("properties") ?: return null
+        // quality=deleted 是 GeoNet 人工复核后删除的条目，必须过滤，否则会显示假地震
+        if (props.string("quality")?.equals("deleted", ignoreCase = true) == true) return null
+        val id = props.string("publicID") ?: return null
+        val mag = props.double("magnitude")
+        val rawPlace = props.string("locality") ?: "新西兰"
+        val place = UsgsPlaceTranslator.translate(rawPlace)
+        val coords = feature.obj("geometry")?.array("coordinates")
+        val (lon, lat, depth) = coords?.toFloatTriple() ?: Triple(null, null, null)
+        // GeoNet 的 mmi 是修订麦加利烈度整数，与 USGS 同一体系
+        val mmi = props.double("mmi")
+        val intensity = SeismicIntensity.fromMmi(mmi)
+        val intensityNote = mmi?.let { "MMI ${fmt(it)}" }.orEmpty()
+
+        return Earthquake(
+            id = "geonet:$id",
+            source = QuakeSource.GEONET,
+            eventId = id,
+            title = "M ${fmt(mag)} · $place",
+            place = place,
+            magnitudeRaw = mag?.let { fmt(it) }.orEmpty(),
+            magnitudeValue = mag,
+            depthRaw = depth?.let { "${it.toInt()}km" }.orEmpty(),
+            intensity = intensity,
+            latitude = lat,
+            longitude = lon,
+            originTime = TimeFormats.parseIso(props.string("time")),
+            reportTime = null,
+            info = listOf("新西兰 GeoNet", intensityNote).filter { it.isNotBlank() }.joinToString(" · "),
+            isReviewed = props.string("quality") == "best",
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // BMKG：印尼气象地球物理局地震目录（Infogempa.gempa 单对象或数组，印尼语地名）
+    // ------------------------------------------------------------------
+    fun parseBmkg(raw: String): List<Earthquake> {
+        val root = parseRoot(raw) ?: return emptyList()
+        val info = root.obj("Infogempa") ?: return emptyList()
+        val gempaArray = info.array("gempa")
+        val items: List<JsonObject> = if (gempaArray != null) {
+            gempaArray.mapNotNull { it as? JsonObject }
+        } else {
+            listOfNotNull(info.obj("gempa"))
+        }
+        return items.mapNotNull { runCatching { parseBmkgItem(it) }.getOrNull() }
+    }
+
+    private fun parseBmkgItem(item: JsonObject): Earthquake? {
+        val mag = item.double("Magnitude") ?: item.double("mag") ?: return null
+        // 地名：Wilayah 是印尼语描述（较长），保留原文不做臆造翻译
+        val place = item.string("Wilayah") ?: "印度尼西亚"
+        // 坐标串："-4.92,130.44" → (lat, lon)；注意顺序是 纬度,经度
+        val (lat, lon) = item.string("Coordinates")?.split(",")?.let { parts ->
+            if (parts.size == 2) (parts[0].trim().toDoubleOrNull() to parts[1].trim().toDoubleOrNull())
+            else null
+        } ?: (item.double("lat") to item.double("lon"))
+        val depthRaw = item.string("Kedalaman") ?: ""
+        val depth = Regex("""-?\d+""").find(depthRaw)?.value?.toDoubleOrNull()
+        val origin = TimeFormats.parseIso(item.string("DateTime"))
+        // 稳定 id：用发震时刻毫秒
+        val idKey = origin?.toEpochMilli()?.toString() ?: "$lat-$lon-${mag}"
+        // Dirasakan 是印尼语烈度描述（如 "II-III Banda"），写进 info 不参与混算
+        val feltNote = item.string("Dirasakan")?.let { "有感 $it" }.orEmpty()
+
+        return Earthquake(
+            id = "bmkg:$idKey",
+            source = QuakeSource.BMKG,
+            eventId = idKey,
+            title = "M ${fmt(mag)} · $place",
+            place = place,
+            magnitudeRaw = fmt(mag),
+            magnitudeValue = mag,
+            depthRaw = depth?.let { "${it.toInt()}km" }.orEmpty(),
+            intensity = SeismicIntensity.Unknown,
+            latitude = lat,
+            longitude = lon,
+            originTime = origin,
+            reportTime = null,
+            info = listOf("印尼 BMKG", feltNote).filter { it.isNotBlank() }.joinToString(" · "),
+            isReviewed = true,
+        )
+    }
+
+    // ------------------------------------------------------------------
 
     /** GeoJSON coordinates [lon, lat, depth] → (lon, lat, depth) */
     private fun JsonArray.toFloatTriple(): Triple<Double?, Double?, Double?> {

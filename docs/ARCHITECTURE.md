@@ -23,6 +23,10 @@
    │ 地震数据 │  │ 测站仓储  │  │ 更新仓储  │
    └────┬────┘  └────┬─────┘  └────┬─────┘
         │            │             │
+   ┌────┴────┐
+   │ history │  history = 历史查询，直连 network 只读，不落库
+   │ 历史查询 │
+   └────┬────┘
         ▼            │             │
   ┌──────────────────┼──────────┐  │
   │ network │ database │location│  │  设备能力：定位 / 网络 / 存储
@@ -44,9 +48,14 @@
    （WebSocket 实时观测 vs HTTP 拉取历史），它自带仓储 `SeisJsRepository`，由 `feature:station`
    直接依赖，不经过 `core:data`。这样隔离是为了不让测站的高频推送污染地震列表的数据流。
    两者仍只依赖 `core:common`，不反向依赖 network/data。详见 `docs/SEISJS.md`。
-6. **全球源仍在 `core:network`**：USGS/EMSC/CWA/HKO 与 Wolfx 同为「HTTP 拉取历史列表」，
+6. **全球源仍在 `core:network`**：USGS/EMSC/CWA/HKO/GeoNet/BMKG 与 Wolfx 同为「HTTP 拉取历史列表」，
    输出同一个 `Earthquake` 模型，因此放在 network 模块内（新文件 `GlobalQuakeApi/Parser/RemoteDataSource`），
    由 `data` 层按 `isGlobal` 分流合并。不新建模块，避免为同类数据多一层依赖。详见 `docs/GLOBAL-QUAKES.md`。
+7. **特例：`feature:history`**：历史查询是**一次性只读请求**，结果不写 Room、不污染「离线优先」的实时列表，
+   因此它直接依赖 `core:network` 的 `GlobalQuakeRemoteDataSource.queryHistory()`（同测站的隔离思路），
+   不经过 `core:data`。这样历史查询的临时结果不会覆盖实时缓存。
+8. **关注区域 / 提醒规则 / 更新体验的偏好**都落在 `core:database` 的 `UserPreferences`（DataStore），
+   纯判定函数（免打扰时段、距离、CSV 转义）抽成顶层函数放在 `core:common` / `core:database`，便于单测。
 
 违反规则的后果很直接：循环依赖会让 Gradle 直接报错，而反向依赖会让单测没法独立跑（比如 feature 里直接 new Retrofit，就没法注入假数据）。
 

@@ -1,6 +1,8 @@
 package com.zhenzhi.quakesense.core.update
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.zhenzhi.quakesense.core.common.AppLog
 import com.zhenzhi.quakesense.core.database.UpdateSourceMode
 import com.zhenzhi.quakesense.core.database.UserPreferences
@@ -54,6 +56,38 @@ class UpdateManager(
 
     private var pendingManifest: UpdateManifest? = null
 
+    /** 静默下载已就绪的文件；用户点「立即更新」时直接安装，不重复下载 */
+    private var silentDownloadedFile: File? = null
+
+    /** 当前是否连接在 Wi-Fi（无网络/移动网络均返回 false） */
+    private fun isWifiConnected(): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val network = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(network) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    /**
+     * 后台静默下载：下载到私有目录并校验，成功后仅记录文件、不调起安装、不打断用户。
+     * 用户随后点「立即更新」时直接安装这个文件（见 [downloadAndInstall]）。
+     */
+    private fun triggerSilentDownload(manifest: UpdateManifest, settings: UserSettings) {
+        scope.launch {
+            if (settings.wifiOnlyDownload && !isWifiConnected()) {
+                AppLog.d("静默下载跳过：非 Wi-Fi 网络")
+                return@launch
+            }
+            val proxyPrefix = UpdateUrls.resolveProxyPrefix(settings.updateSourceMode, settings.updateProxyPrefix)
+            when (val result = downloader.download(manifest, proxyPrefix)) {
+                is DownloadResult.Success -> {
+                    silentDownloadedFile = result.file
+                    AppLog.i("静默下载完成，等待用户安装: ${result.file.name}")
+                }
+                is DownloadResult.Failure -> AppLog.w("静默下载失败（不影响使用）: ${result.message}")
+            }
+        }
+    }
+
     /** 当前实际使用的清单地址（设置页展示用） */
     fun resolveManifestUrl(settings: UserSettings): String =
         UpdateUrls.resolveManifestUrl(
@@ -105,6 +139,10 @@ class UpdateManager(
                 }
                 pendingManifest = result.manifest
                 _state.value = UpdateUiState.Available(result.manifest, result.isMandatory)
+                // 后台静默下载：仅在启动检查（非手动）+ 用户开启时触发，下载完不自动安装
+                if (!isManual && settings.silentDownload) {
+                    triggerSilentDownload(result.manifest, settings)
+                }
             }
 
             is UpdateCheckResult.UpToDate -> {
@@ -153,27 +191,41 @@ class UpdateManager(
     fun downloadAndInstall(manifest: UpdateManifest) {
         scope.launch {
             val settings = preferences.settings.first()
+            // 仅 Wi-Fi 下载：非 Wi-Fi 时不自动下载，提示用户改用 Wi-Fi 或手动放行
+            if (settings.wifiOnlyDownload && !isWifiConnected()) {
+                _state.value = UpdateUiState.Error("当前非 Wi-Fi 网络，已按设置跳过下载。可连接 Wi-Fi 后重试，或在设置中关闭「仅 Wi-Fi 下载」。")
+                return@launch
+            }
             val proxyPrefix = UpdateUrls.resolveProxyPrefix(
                 settings.updateSourceMode,
                 settings.updateProxyPrefix,
             )
-            _state.value = UpdateUiState.Downloading(0)
-            when (val result = downloader.download(manifest, proxyPrefix) { percent ->
-                _state.value = UpdateUiState.Downloading(percent)
-            }) {
+            // 优先用静默下载已就绪的文件（存在且未损坏），跳过重复下载
+            val cached = silentDownloadedFile?.takeIf { it.exists() }
+            val downloadResult: DownloadResult = if (cached != null) {
+                AppLog.d("使用静默下载已就绪的安装包")
+                DownloadResult.Success(cached)
+            } else {
+                _state.value = UpdateUiState.Downloading(0)
+                downloader.download(manifest, proxyPrefix) { percent ->
+                    _state.value = UpdateUiState.Downloading(percent)
+                }
+            }
+            when (downloadResult) {
                 is DownloadResult.Success -> {
+                    silentDownloadedFile = null
                     if (ApkInstaller.canInstallPackages(context)) {
-                        _state.value = UpdateUiState.ReadyToInstall(result.file)
-                        if (!ApkInstaller.install(context, result.file)) {
+                        _state.value = UpdateUiState.ReadyToInstall(downloadResult.file)
+                        if (!ApkInstaller.install(context, downloadResult.file)) {
                             _state.value = UpdateUiState.Error("无法启动安装程序")
                         }
                     } else {
-                        _state.value = UpdateUiState.NeedsInstallPermission(result.file)
+                        _state.value = UpdateUiState.NeedsInstallPermission(downloadResult.file)
                     }
                 }
 
                 is DownloadResult.Failure -> {
-                    _state.value = UpdateUiState.Error(result.message)
+                    _state.value = UpdateUiState.Error(downloadResult.message)
                 }
             }
         }

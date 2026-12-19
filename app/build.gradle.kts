@@ -139,6 +139,7 @@ dependencies {
 
     implementation(project(":feature:list"))
     implementation(project(":feature:detail"))
+    implementation(project(":feature:history"))
     implementation(project(":feature:eew"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:map"))

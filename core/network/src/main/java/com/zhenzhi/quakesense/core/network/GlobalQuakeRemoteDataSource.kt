@@ -31,7 +31,23 @@ class GlobalQuakeRemoteDataSource(
         QuakeSource.EMSC -> safeCall { parser.parseEmsc(api.emscQuery(GlobalQuakeApi.URL_EMSC)) }
         QuakeSource.CWA -> safeCall { parser.parseExpTech(api.expTechReports(GlobalQuakeApi.URL_EXPTECH)) }
         QuakeSource.HKO -> safeCall { parser.parseHko(api.hkoEarthquakes(GlobalQuakeApi.URL_HKO)) }
+        QuakeSource.GEONET -> safeCall { parser.parseGeoNet(api.geoNetQuakes(GlobalQuakeApi.URL_GEONET)) }
+        QuakeSource.BMKG -> safeCall { parser.parseBmkg(api.bmkgQuakes(GlobalQuakeApi.URL_BMKG)) }
         else -> ApiResult.Success(emptyList())
+    }
+
+    /**
+     * 历史查询：按时间窗 + 最小震级查 USGS，结果不落库（历史页直接展示）。
+     * 复用 [safeCall] 的异常语义，UI 层无需 try/catch。
+     */
+    suspend fun queryHistory(
+        startMs: Long,
+        endMs: Long,
+        minMagnitude: Double,
+        limit: Int = 200,
+    ): ApiResult<List<Earthquake>> = safeCall {
+        val url = GlobalQuakeApi.historyQueryUrl(startMs, endMs, minMagnitude, limit)
+        parser.parseUsgs(api.usgsFeed(url))
     }
 
     /** 并发拉取多个源（所有请求合并成一批发出），单源失败不影响其他源（与 Wolfx 的合并策略一致） */

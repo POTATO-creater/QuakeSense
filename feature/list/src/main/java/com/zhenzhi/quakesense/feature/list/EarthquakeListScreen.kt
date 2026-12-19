@@ -64,6 +64,7 @@ fun EarthquakeListRoute(
     onOpenSettings: () -> Unit,
     onOpenMap: () -> Unit,
     onOpenStations: () -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -71,10 +72,12 @@ fun EarthquakeListRoute(
         state = state,
         onRefresh = { viewModel.refresh() },
         onFilterChange = viewModel::setSourceFilter,
+        onNearbyFilterChange = viewModel::setNearbyFilter,
         onItemClick = onItemClick,
         onOpenSettings = onOpenSettings,
         onOpenMap = onOpenMap,
         onOpenStations = onOpenStations,
+        onOpenHistory = onOpenHistory,
         modifier = modifier,
     )
 }
@@ -85,10 +88,12 @@ fun EarthquakeListScreen(
     state: EarthquakeListUiState,
     onRefresh: () -> Unit,
     onFilterChange: (QuakeSource?) -> Unit,
+    onNearbyFilterChange: (Int) -> Unit,
     onItemClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMap: () -> Unit,
     onOpenStations: () -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -121,6 +126,11 @@ fun EarthquakeListScreen(
                     }
                 },
                 actions = {
+                    IconActionButton(
+                        icon = QuakeIcons.Clock,
+                        contentDescription = "历史查询",
+                        onClick = onOpenHistory,
+                    )
                     IconActionButton(
                         icon = QuakeIcons.Magnitude,
                         contentDescription = "测站监测",
@@ -159,7 +169,10 @@ fun EarthquakeListScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
         Column(Modifier.padding(innerPadding).fillMaxSize()) {
-            SourceFilterRow(selected = state.sourceFilter, onSelect = onFilterChange)
+            SourceFilterRow(filter = state.filter, onSelect = onFilterChange, onNearby = onNearbyFilterChange)
+            if (state.filter is ListFilter.Nearby) {
+                NearbyDistanceRow(current = (state.filter as ListFilter.Nearby).maxKm, onSelect = onNearbyFilterChange)
+            }
 
             if (state.hasError) {
                 ErrorBanner(message = state.errorMessage!!)
@@ -186,7 +199,11 @@ fun EarthquakeListScreen(
 
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(items = state.items, key = { it.id }) { quake ->
-                        EarthquakeRow(quake = quake, onClick = { onItemClick(quake.id) })
+                        EarthquakeRow(
+                            quake = quake,
+                            distanceKm = state.distanceByItem[quake.id],
+                            onClick = { onItemClick(quake.id) },
+                        )
                         HorizontalDivider(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             thickness = 0.5.dp,
@@ -208,13 +225,19 @@ private val FILTER_SOURCES = listOf(
     QuakeSource.EMSC to "EMSC",
     QuakeSource.CWA to "中国台湾",
     QuakeSource.HKO to "中国香港",
+    QuakeSource.GEONET to "新西兰",
+    QuakeSource.BMKG to "印尼",
     QuakeSource.SC to "四川",
     QuakeSource.FJ to "福建",
     QuakeSource.CQ to "重庆",
 )
 
 @Composable
-private fun SourceFilterRow(selected: QuakeSource?, onSelect: (QuakeSource?) -> Unit) {
+private fun SourceFilterRow(
+    filter: ListFilter,
+    onSelect: (QuakeSource?) -> Unit,
+    onNearby: (Int) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -223,13 +246,18 @@ private fun SourceFilterRow(selected: QuakeSource?, onSelect: (QuakeSource?) -> 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilterChip(
-            selected = selected == null,
+            selected = filter is ListFilter.All,
             onClick = { onSelect(null) },
             label = { Text("全部") },
         )
+        FilterChip(
+            selected = filter is ListFilter.Nearby,
+            onClick = { onNearby(200) },
+            label = { Text("附近") },
+        )
         FILTER_SOURCES.forEach { (source, label) ->
             FilterChip(
-                selected = selected == source,
+                selected = filter is ListFilter.BySource && filter.source == source,
                 onClick = { onSelect(source) },
                 label = { Text(label) },
             )
@@ -237,8 +265,28 @@ private fun SourceFilterRow(selected: QuakeSource?, onSelect: (QuakeSource?) -> 
     }
 }
 
+/** 附近筛选的距离档位 */
 @Composable
-private fun EarthquakeRow(quake: Earthquake, onClick: () -> Unit) {
+private fun NearbyDistanceRow(current: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(100, 200, 500, 1000).forEach { km ->
+            FilterChip(
+                selected = current == km,
+                onClick = { onSelect(km) },
+                label = { Text("${km}km 内") },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EarthquakeRow(quake: Earthquake, distanceKm: Double? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -274,6 +322,13 @@ private fun EarthquakeRow(quake: Earthquake, onClick: () -> Unit) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (distanceKm != null) {
+                    Text(
+                        text = " · 距关注点 ${distanceKm.toInt()}km",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
 

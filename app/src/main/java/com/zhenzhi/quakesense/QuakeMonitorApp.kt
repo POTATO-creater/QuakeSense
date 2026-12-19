@@ -1,5 +1,6 @@
 package com.zhenzhi.quakesense
 
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +18,8 @@ import com.zhenzhi.quakesense.feature.detail.EarthquakeDetailRoute
 import com.zhenzhi.quakesense.feature.detail.EarthquakeDetailViewModel
 import com.zhenzhi.quakesense.feature.eew.EewAlertOverlay
 import com.zhenzhi.quakesense.feature.eew.EewService
+import com.zhenzhi.quakesense.feature.history.HistoryRoute
+import com.zhenzhi.quakesense.feature.history.HistoryViewModel
 import com.zhenzhi.quakesense.feature.list.EarthquakeListRoute
 import com.zhenzhi.quakesense.feature.list.EarthquakeListViewModel
 import com.zhenzhi.quakesense.feature.map.MapRoute
@@ -58,6 +61,7 @@ fun QuakeSenseApp(container: AppContainer) {
                     onOpenSettings = { navController.navigate(Route.SETTINGS) },
                     onOpenMap = { navController.navigate(Route.MAP) },
                     onOpenStations = { navController.navigate(Route.STATION) },
+                    onOpenHistory = { navController.navigate(Route.HISTORY) },
                 )
             }
 
@@ -76,6 +80,19 @@ fun QuakeSenseApp(container: AppContainer) {
                     onOpenMap = { quakeId ->
                         navController.navigate("${Route.MAP}?focus=${Uri.encode(quakeId)}")
                     },
+                )
+            }
+
+            // ---------------- 历史地震查询 ----------------
+            composable(Route.HISTORY) {
+                val viewModel: HistoryViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { HistoryViewModel(container.globalRemoteDataSource) }
+                    },
+                )
+                HistoryRoute(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
                 )
             }
 
@@ -137,6 +154,14 @@ fun QuakeSenseApp(container: AppContainer) {
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
                     onOpenPrivacy = { navController.navigate(Route.PRIVACY) },
+                    onOpenFeedback = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/POTATO-creater/QuakeSense/issues"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
                     onEewToggle = { enabled ->
                         if (enabled) EewService.start(context) else EewService.stop(context)
                     },
@@ -162,4 +187,5 @@ object Route {
     const val MAP = "map"
     const val STATION = "station"
     const val PRIVACY = "privacy"
+    const val HISTORY = "history"
 }

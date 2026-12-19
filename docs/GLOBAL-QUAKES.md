@@ -1,14 +1,15 @@
 # 全球/地区免费地震源（地图指引）
 
-> **这是什么**：Wolfx 之外接入的 4 个**免费、免鉴权**地震源——USGS、EMSC、
-> ExpTech（中国台湾地区）、HKO（中国香港天文台）。补齐项目「中日之外」的全球覆盖。
+> **这是什么**：Wolfx 之外接入的 6 个**免费、免鉴权**地震源——USGS、EMSC、
+> ExpTech（中国台湾地区）、HKO（中国香港天文台）、GeoNet（新西兰）、BMKG（印尼）。
+> 补齐项目「中日之外」的全球覆盖。GeoNet/BMKG 于 v0.1.2 加入。
 >
 > **怎么用**：改这些源的端点、解析、字段口径前先读本文；改完同步更新
 > `docs/API-MAP.md` 的「已接入接口表」和本文。调研全过程见 `docs/EARTHQUAKE-APIS.md`。
 
 ---
 
-## 1. 四个源速览
+## 1. 六个源速览
 
 | QuakeSource | 机构/地区 | 端点（免 key） | 格式 | 实测国内可达 |
 |---|---|---|---|---|
@@ -16,9 +17,12 @@
 | `EMSC` | 欧洲-地中海地震中心 | `seismicportal.eu/fdsnws/event/1/query?...` | GeoJSON | 200 ✅ |
 | `CWA` | 中国台湾地区气象部门（ExpTech 转发） | `api.core.exptech.dev/api/v2/eq/report?limit=30` | JSON 数组 | 200 ✅ |
 | `HKO` | 中国香港天文台 | `data.weather.gov.hk/weatherAPI/opendata/earthquake.php?dataType=qem&lang=sc` | 单对象/数组 | 200 ✅ |
+| `GEONET` | 新西兰 GeoNet（v0.1.2） | `api.geonet.org.nz/quake?MMI=3` | GeoJSON | 200 ✅ |
+| `BMKG` | 印尼气象地球物理局（v0.1.2） | `data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json`（旧 `autogempa.json` 已 301） | `Infogempa.gempa` 对象/数组 | 200 ✅ |
 
-全部**不需要注册、不需要 token、不需要 key**。EQSC 和国内聚合平台因需鉴权/付费被排除
-（见 `docs/EARTHQUAKE-APIS.md`）。
+全部**不需要注册、不需要 token、不需要 key**。GeoNet 的 `quality=deleted` 条目由解析器过滤
+（人工复核后删除的假地震）；BMKG 的 `Wilayah` 是印尼语地名，保留原文不做臆造翻译。
+EQSC 和国内聚合平台因需鉴权/付费被排除（见 `docs/EARTHQUAKE-APIS.md`）。
 
 ---
 

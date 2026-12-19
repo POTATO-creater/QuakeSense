@@ -192,6 +192,18 @@ class EewService : Service() {
                 AppLog.d("预警等级 ${alert.maxIntensity.displayName} 低于阈值，不推送")
                 return@launch
             }
+            // 最低震级过滤（0 表示不限制）
+            val mag = alert.magnitude
+            if (settings.minNotifyMagnitude > 0f &&
+                (mag == null || mag < settings.minNotifyMagnitude)) {
+                AppLog.d("震级低于设定阈值，不推送")
+                return@launch
+            }
+            // 免打扰时段：仅紧急预警（isWarning）放行，其余静默记录不弹窗
+            if (!alert.isWarning && settings.quietHoursEnabled && isInQuietHours(settings.quietStartHour, settings.quietEndHour)) {
+                AppLog.d("处于免打扰时段，非紧急预警静默")
+                return@launch
+            }
             EewCenter.publish(alert)
             EewNotifier.showAlert(this@EewService, alert)
         }
@@ -204,6 +216,18 @@ class EewService : Service() {
                 EewNotifier.NOTIFICATION_ID_SERVICE,
                 EewNotifier.buildForegroundNotification(this, text),
             )
+        }
+    }
+
+    /** 当前是否处于免打扰时段（设备本地时区），支持跨午夜如 23:00-07:00 */
+    private fun isInQuietHours(startHour: Int, endHour: Int): Boolean {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val start = ((startHour % 24) + 24) % 24
+        val end = ((endHour % 24) + 24) % 24
+        return when {
+            start == end -> false
+            start < end -> hour in start until end
+            else -> hour >= start || hour < end
         }
     }
 

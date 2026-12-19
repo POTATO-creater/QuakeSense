@@ -111,6 +111,10 @@ interface EarthquakeDao {
     @Query("SELECT * FROM earthquakes ORDER BY origin_time DESC LIMIT :limit")
     suspend fun recent(limit: Int = 50): List<EarthquakeEntity>
 
+    /** 导出用：读取全部缓存（不受列表条数限制） */
+    @Query("SELECT * FROM earthquakes ORDER BY origin_time DESC")
+    suspend fun all(): List<EarthquakeEntity>
+
     @Query("DELETE FROM earthquakes WHERE cached_at < :before")
     suspend fun deleteOlderThan(before: Long)
 

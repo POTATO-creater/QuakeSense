@@ -1,18 +1,20 @@
 {
-  "versionCode": 11,
-  "versionName": "0.1.1",
+  "versionCode": 12,
+  "versionName": "0.1.2",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T09:36:43Z",
+  "publishedAt": "2026-12-19T10:17:28Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.1/QuakeSense-0.1.1.apk",
-  "sha256": "97d698c019678552032abe71f3d733861726548a005cf1c61034e519c1f93d75",
-  "sizeBytes": 12443783,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.2/QuakeSense-0.1.2.apk",
+  "sha256": "ed2f15794b91d39c3931a2d6391d0b1493da7594048513b7500c0281f9046417",
+  "sizeBytes": 12509319,
   "changelog": [
-    "更新源改为三档单选：GitHub 直连 / GHPROXY 加速 / 自定义",
-    "GHPROXY 加速：经 gh-proxy.com 加速读取清单与下载安装包，失败自动回退直连重试",
-    "自定义档：自行填写更新清单地址与下载加速代理前缀",
-    "老用户填过自定义地址或代理前缀的自动归到自定义档"
+    "新增 GeoNet（新西兰）+ BMKG（印尼）两个免鉴权全球源，老用户自动补齐",
+    "新增历史地震查询：按起止日期+震级查 USGS，结果不写缓存",
+    "新增关注区域：列表「附近」筛选按距离排序显示公里数",
+    "新增提醒规则：最低震级过滤 + 免打扰时段（紧急预警仍放行）",
+    "新增导出地震 CSV + 备份/恢复设置，问题反馈入口",
+    "更新体验：仅 Wi-Fi 下载 + 后台静默下载（下载完仅提示安装）"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.1"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.2"
 }

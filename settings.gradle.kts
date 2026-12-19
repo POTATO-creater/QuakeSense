@@ -38,6 +38,7 @@ include(":core:seisjs")        // SeisJS 测站监测（WebSocket 观测数据�
 
 include(":feature:list")       // 地震列表
 include(":feature:detail")     // 地震详情
+include(":feature:history")    // 历史地震查询（USGS FDSN 时间窗，v0.1.2）
 include(":feature:eew")        // 紧急地震速报
 include(":feature:settings")   // 设置
 include(":feature:map")        // 震中地图（osmdroid，开源无 Key）

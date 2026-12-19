@@ -131,5 +131,61 @@ class GlobalQuakeParserTest {
         assertTrue(parser.parseEmsc("{}").isEmpty())
         assertTrue(parser.parseExpTech("[]").isEmpty())
         assertTrue(parser.parseHko("{}").isEmpty())
+        assertTrue(parser.parseGeoNet("not json").isEmpty())
+        assertTrue(parser.parseBmkg("{}").isEmpty())
+    }
+
+    @Test
+    fun `parseGeoNet 解析 GeoJSON 并过滤 deleted 条目`() {
+        val raw = """
+        {"type":"FeatureCollection","features":[
+          {"type":"Feature",
+           "geometry":{"type":"Point","coordinates":[173.1366,-43.0873]},
+           "properties":{"publicID":"2026p952269","time":"2026-12-19T08:09:04.279Z",
+             "depth":26.6,"magnitude":3.53,"mmi":3,"locality":"30 km south of Cheviot","quality":"best"}},
+          {"type":"Feature",
+           "geometry":{"type":"Point","coordinates":[169.79,-38.83]},
+           "properties":{"publicID":"2026p949466","time":"2026-12-18T07:14:41.232Z",
+             "depth":750,"magnitude":5.29,"mmi":3,"locality":"370 km west of New Plymouth","quality":"deleted"}}
+        ]}
+        """.trimIndent()
+        val list = parser.parseGeoNet(raw)
+        assertEquals(1, list.size) // deleted 条目被过滤
+        val q = list[0]
+        assertEquals(QuakeSource.GEONET, q.source)
+        assertEquals(3.53, q.magnitudeValue!!, 0.001)
+        assertEquals(173.1366, q.longitude!!, 0.0001)
+        assertEquals(IntensityScale.MMI, q.intensity.scale)
+        assertTrue(q.info.contains("MMI"))
+        assertNotNull(q.originTime)
+    }
+
+    @Test
+    fun `parseBmkg 解析单对象与数组`() {
+        val single = """
+        {"Infogempa":{"gempa":{"Tanggal":"19 Des 2026","Jam":"13:03:03 WIB",
+          "DateTime":"2026-12-19T06:03:03+00:00","Coordinates":"-4.92,130.44",
+          "Magnitude":"5.9","Kedalaman":"15 km",
+          "Wilayah":"Pusat gempa berada di laut 201 km barat daya Seram Bagian Timur",
+          "Dirasakan":"II-III Banda"}}}
+        """.trimIndent()
+        val list = parser.parseBmkg(single)
+        assertEquals(1, list.size)
+        val q = list[0]
+        assertEquals(QuakeSource.BMKG, q.source)
+        assertEquals(5.9, q.magnitudeValue!!, 0.001)
+        assertEquals(-4.92, q.latitude!!, 0.001)
+        assertEquals(130.44, q.longitude!!, 0.001)
+        assertEquals("15km", q.depthRaw)
+        assertTrue(q.info.contains("有感"))
+        assertNotNull(q.originTime)
+
+        val arrayRaw = """
+        {"Infogempa":{"gempa":[
+          {"DateTime":"2026-12-19T06:03:03+00:00","Coordinates":"-4.92,130.44","Magnitude":"5.9","Wilayah":"A"},
+          {"DateTime":"2026-12-18T11:39:42+00:00","Coordinates":"-8.05,110.41","Magnitude":"3.1","Wilayah":"B"}
+        ]}}
+        """.trimIndent()
+        assertEquals(2, parser.parseBmkg(arrayRaw).size)
     }
 }

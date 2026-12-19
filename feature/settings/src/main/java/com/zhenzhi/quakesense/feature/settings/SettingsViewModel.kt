@@ -3,6 +3,7 @@ package com.zhenzhi.quakesense.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zhenzhi.quakesense.core.common.LocationMode
+import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.data.EarthquakeRepository
 import com.zhenzhi.quakesense.core.database.ThemeMode
 import com.zhenzhi.quakesense.core.database.UpdateSourceMode
@@ -61,6 +62,40 @@ class SettingsViewModel(
     fun setMinNotifyTier(tier: Int) {
         viewModelScope.launch { preferences.setMinNotifyTier(tier) }
     }
+
+    fun setMinNotifyMagnitude(value: Float) {
+        viewModelScope.launch { preferences.setMinNotifyMagnitude(value) }
+    }
+
+    fun setQuietHoursEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setQuietHoursEnabled(enabled) }
+    }
+
+    fun setQuietHours(startHour: Int, endHour: Int) {
+        viewModelScope.launch { preferences.setQuietHours(startHour, endHour) }
+    }
+
+    fun addWatchArea(area: WatchArea) {
+        viewModelScope.launch { preferences.setWatchAreas(settings.value.watchAreas + area) }
+    }
+
+    fun removeWatchArea(area: WatchArea) {
+        viewModelScope.launch { preferences.setWatchAreas(settings.value.watchAreas - area) }
+    }
+
+    fun setWifiOnlyDownload(enabled: Boolean) {
+        viewModelScope.launch { preferences.setWifiOnlyDownload(enabled) }
+    }
+
+    fun setSilentDownload(enabled: Boolean) {
+        viewModelScope.launch { preferences.setSilentDownload(enabled) }
+    }
+
+    suspend fun exportCsv(): String = repository?.exportCsv() ?: ""
+
+    suspend fun exportSettingsJson(): String = preferences.exportSettingsJson()
+
+    suspend fun importSettingsJson(json: String): Int = preferences.importSettingsJson(json)
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { preferences.setThemeMode(mode) }

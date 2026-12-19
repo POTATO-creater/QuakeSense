@@ -10,9 +10,14 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.zhenzhi.quakesense.core.common.LocationMode
+import com.zhenzhi.quakesense.core.common.WatchArea
+import com.zhenzhi.quakesense.core.common.parseWatchArea
+import com.zhenzhi.quakesense.core.common.parseWatchAreas
+import com.zhenzhi.quakesense.core.common.serialize
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -51,11 +56,17 @@ enum class UpdateSourceMode(
 val DEFAULT_SOURCES: Set<QuakeSource> = setOf(
     QuakeSource.CENC, QuakeSource.JMA,
     QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO,
+    QuakeSource.GEONET, QuakeSource.BMKG,
 )
 
-/** 需要一次性补齐到存量用户选择里的全球源（相对 v0.0.7 及之前新增） */
-private val GLOBAL_SOURCES: Set<QuakeSource> = setOf(
+/** v0.0.8 一次性补齐的全球源（相对 v0.0.7 及之前新增） */
+private val GLOBAL_SOURCES_V008: Set<QuakeSource> = setOf(
     QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO,
+)
+
+/** v0.1.2 一次性补齐的新增源（GeoNet + BMKG） */
+private val GLOBAL_SOURCES_V012: Set<QuakeSource> = setOf(
+    QuakeSource.GEONET, QuakeSource.BMKG,
 )
 
 /**
@@ -71,7 +82,37 @@ internal fun mergeSourcesForMigration(stored: Set<String>?): Set<QuakeSource> {
             runCatching { QuakeSource.valueOf(name) }.getOrNull()
         }.toSet().ifEmpty { DEFAULT_SOURCES }
     }
-    return existing + GLOBAL_SOURCES
+    return existing + GLOBAL_SOURCES_V008
+}
+
+/**
+ * v0.1.2 迁移合并规则（纯函数）：把存量 source 与 GeoNet/BMKG 取并集。
+ * - 空/全非法 → 回退到新装默认（本身已含 GeoNet/BMKG）
+ * - 保留用户原有合法选择，再补齐两个新源
+ */
+internal fun mergeSourcesForMigrationV012(stored: Set<String>?): Set<QuakeSource> {
+    val existing = if (stored.isNullOrEmpty()) {
+        DEFAULT_SOURCES
+    } else {
+        stored.mapNotNull { name ->
+            runCatching { QuakeSource.valueOf(name) }.getOrNull()
+        }.toSet().ifEmpty { DEFAULT_SOURCES }
+    }
+    return existing + GLOBAL_SOURCES_V012
+}
+
+/** 免打扰判定（纯函数）：当前小时是否落在免打扰时段。支持跨午夜（如 23:00-07:00）。 */
+internal fun isQuietHour(hour: Int, startHour: Int, endHour: Int): Boolean {
+    val h = hour.coerceIn(0, 23)
+    val start = ((startHour % 24) + 24) % 24
+    val end = ((endHour % 24) + 24) % 24
+    return if (start == end) {
+        false // 起止相同视为不启用免打扰
+    } else if (start < end) {
+        h in start until end
+    } else {
+        h >= start || h < end // 跨午夜
+    }
 }
 
 /**
@@ -104,6 +145,20 @@ data class UserSettings(
     val notifyEnabled: Boolean = true,
     /** 通知阈值：震度视觉档位 >= 该值才提醒。2 = 约等于震度3 / 烈度3 */
     val minNotifyTier: Int = 2,
+    /** 通知最低震级：震级 >= 该值才提醒（v0.1.2）。0 表示不按震级过滤 */
+    val minNotifyMagnitude: Float = 0f,
+    /** 免打扰时段是否启用（v0.1.2） */
+    val quietHoursEnabled: Boolean = false,
+    /** 免打扰起始小时 0-23（v0.1.2） */
+    val quietStartHour: Int = 23,
+    /** 免打扰结束小时 0-23（v0.1.2） */
+    val quietEndHour: Int = 7,
+    /** 关注区域（v0.1.2） */
+    val watchAreas: Set<WatchArea> = emptySet(),
+    /** 仅 Wi-Fi 下载更新（v0.1.2），避免流量下载大安装包 */
+    val wifiOnlyDownload: Boolean = false,
+    /** 发现新版本后后台静默下载（v0.1.2），下载完仅提示安装不自动装 */
+    val silentDownload: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** 用户点了「跳过此版本」的 versionCode，为 0 表示没跳过任何版本 */
     val skippedUpdateVersionCode: Int = 0,
@@ -145,6 +200,13 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val EEW_ENABLED = booleanPreferencesKey("eew_enabled")
         val NOTIFY_ENABLED = booleanPreferencesKey("notify_enabled")
         val MIN_NOTIFY_TIER = intPreferencesKey("min_notify_tier")
+        val MIN_NOTIFY_MAGNITUDE = intPreferencesKey("min_notify_magnitude_x10") // 震级×10 存整数
+        val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
+        val QUIET_START_HOUR = intPreferencesKey("quiet_start_hour")
+        val QUIET_END_HOUR = intPreferencesKey("quiet_end_hour")
+        val WATCH_AREAS = stringSetPreferencesKey("watch_areas")
+        val WIFI_ONLY_DOWNLOAD = booleanPreferencesKey("wifi_only_download")
+        val SILENT_DOWNLOAD = booleanPreferencesKey("silent_download")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SKIPPED_UPDATE_VERSION_CODE = intPreferencesKey("skipped_update_version_code")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
@@ -154,6 +216,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val LOCATION_MODE = stringPreferencesKey("location_mode")
         /** v0.0.8 一次性迁移标记：是否已把 4 个全球源并入存量用户选择 */
         val SOURCES_MIGRATED_V008 = booleanPreferencesKey("sources_migrated_v008")
+        /** v0.1.2 一次性迁移标记：是否已把 GeoNet/BMKG 并入存量用户选择 */
+        val SOURCES_MIGRATED_V012 = booleanPreferencesKey("sources_migrated_v012")
     }
 
     val settings: Flow<UserSettings> = dataStore.data
@@ -179,6 +243,13 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             eewEnabled = this[Keys.EEW_ENABLED] ?: false,
             notifyEnabled = this[Keys.NOTIFY_ENABLED] ?: true,
             minNotifyTier = (this[Keys.MIN_NOTIFY_TIER] ?: 2).coerceIn(0, 6),
+            minNotifyMagnitude = ((this[Keys.MIN_NOTIFY_MAGNITUDE] ?: 0) / 10f).coerceIn(0f, 9f),
+            quietHoursEnabled = this[Keys.QUIET_HOURS_ENABLED] ?: false,
+            quietStartHour = (this[Keys.QUIET_START_HOUR] ?: 23).coerceIn(0, 23),
+            quietEndHour = (this[Keys.QUIET_END_HOUR] ?: 7).coerceIn(0, 23),
+            watchAreas = parseWatchAreas(this[Keys.WATCH_AREAS]),
+            wifiOnlyDownload = this[Keys.WIFI_ONLY_DOWNLOAD] ?: false,
+            silentDownload = this[Keys.SILENT_DOWNLOAD] ?: false,
             themeMode = runCatching { ThemeMode.valueOf(this[Keys.THEME_MODE] ?: "SYSTEM") }
                 .getOrDefault(ThemeMode.SYSTEM),
             skippedUpdateVersionCode = this[Keys.SKIPPED_UPDATE_VERSION_CODE] ?: 0,
@@ -213,6 +284,18 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         prefs[Keys.SOURCES_MIGRATED_V008] = true
     }
 
+    /**
+     * v0.1.2 一次性迁移：把 GeoNet/BMKG 并入存量用户的数据源选择。
+     * 与 v0.0.8 迁移独立标记：老用户升级后两个新源默认打开，之后可自由关闭。
+     * 幂等：重复调用安全。
+     */
+    suspend fun migrateNewSourcesOnceV012() = edit { prefs ->
+        if (prefs[Keys.SOURCES_MIGRATED_V012] == true) return@edit
+        val merged = mergeSourcesForMigrationV012(prefs[Keys.SOURCES])
+        prefs[Keys.SOURCES] = merged.map { it.name }.toSet()
+        prefs[Keys.SOURCES_MIGRATED_V012] = true
+    }
+
     suspend fun setSources(sources: Set<QuakeSource>) = edit { prefs ->
         // 至少保留一个数据源，否则列表永远是空的
         val safe = sources.ifEmpty { setOf(QuakeSource.CENC) }
@@ -226,6 +309,29 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
     suspend fun setNotifyEnabled(enabled: Boolean) = edit { it[Keys.NOTIFY_ENABLED] = enabled }
 
     suspend fun setMinNotifyTier(tier: Int) = edit { it[Keys.MIN_NOTIFY_TIER] = tier.coerceIn(0, 6) }
+
+    suspend fun setMinNotifyMagnitude(value: Float) = edit {
+        it[Keys.MIN_NOTIFY_MAGNITUDE] = (value.coerceIn(0f, 9f) * 10).toInt()
+    }
+
+    suspend fun setQuietHoursEnabled(enabled: Boolean) =
+        edit { it[Keys.QUIET_HOURS_ENABLED] = enabled }
+
+    suspend fun setQuietHours(startHour: Int, endHour: Int) = edit { prefs ->
+        prefs[Keys.QUIET_START_HOUR] = startHour.coerceIn(0, 23)
+        prefs[Keys.QUIET_END_HOUR] = endHour.coerceIn(0, 23)
+        prefs[Keys.QUIET_HOURS_ENABLED] = true
+    }
+
+    suspend fun setWatchAreas(areas: Set<WatchArea>) = edit { prefs ->
+        prefs[Keys.WATCH_AREAS] = areas.map { it.serialize() }.toSet()
+    }
+
+    suspend fun setWifiOnlyDownload(enabled: Boolean) =
+        edit { it[Keys.WIFI_ONLY_DOWNLOAD] = enabled }
+
+    suspend fun setSilentDownload(enabled: Boolean) =
+        edit { it[Keys.SILENT_DOWNLOAD] = enabled }
 
     suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }
 
@@ -250,6 +356,90 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
     /** 设置地图页定位方式 */
     suspend fun setLocationMode(mode: LocationMode) =
         edit { it[Keys.LOCATION_MODE] = mode.name }
+
+    /**
+     * 导出设置为 JSON（v0.1.2）。不导出更新检查时间戳等运行时状态，只导出用户偏好。
+     * 用 org.json（Android 内置，零新依赖）。
+     */
+    suspend fun exportSettingsJson(): String {
+        val s = settings.first()
+        val root = org.json.JSONObject()
+        root.put("sources", org.json.JSONArray(s.sources.map { it.name }))
+        root.put("eewEnabled", s.eewEnabled)
+        root.put("notifyEnabled", s.notifyEnabled)
+        root.put("minNotifyTier", s.minNotifyTier)
+        root.put("minNotifyMagnitudeX10", (s.minNotifyMagnitude * 10).toInt())
+        root.put("quietHoursEnabled", s.quietHoursEnabled)
+        root.put("quietStartHour", s.quietStartHour)
+        root.put("quietEndHour", s.quietEndHour)
+        root.put("watchAreas", org.json.JSONArray(s.watchAreas.map { it.serialize() }))
+        root.put("wifiOnlyDownload", s.wifiOnlyDownload)
+        root.put("silentDownload", s.silentDownload)
+        root.put("themeMode", s.themeMode.name)
+        root.put("locationMode", s.locationMode.name)
+        root.put("updateSourceMode", s.updateSourceMode.name)
+        root.put("customUpdateUrl", s.customUpdateUrl)
+        root.put("updateProxyPrefix", s.updateProxyPrefix)
+        return root.toString()
+    }
+
+    /**
+     * 从 JSON 恢复设置（v0.1.2）。逐字段容错：字段缺失或类型不符则跳过、保留现状，
+     * 绝不因为一个坏字段让整次恢复失败。返回实际恢复的字段数，供 UI 反馈。
+     */
+    suspend fun importSettingsJson(json: String): Int {
+        val root = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return 0
+        var count = 0
+        edit { prefs ->
+            fun optString(key: String): String? = runCatching { root.optString(key) }.getOrNull()?.takeIf { it.isNotBlank() }
+            fun optBool(key: String): Boolean? = if (root.has(key)) runCatching { root.getBoolean(key) }.getOrNull() else null
+            fun optInt(key: String): Int? = if (root.has(key)) runCatching { root.getInt(key) }.getOrNull() else null
+
+            optString("sources")?.let { _ ->
+                runCatching {
+                    val arr = root.getJSONArray("sources")
+                    val set = (0 until arr.length()).mapNotNull { i ->
+                        runCatching { QuakeSource.valueOf(arr.getString(i)) }.getOrNull()
+                    }.toSet()
+                    if (set.isNotEmpty()) {
+                        prefs[Keys.SOURCES] = set.map { it.name }.toSet()
+                        prefs[Keys.SOURCES_MIGRATED_V008] = true
+                        prefs[Keys.SOURCES_MIGRATED_V012] = true
+                        count++
+                    }
+                }
+            }
+            optBool("eewEnabled")?.let { prefs[Keys.EEW_ENABLED] = it; count++ }
+            optBool("notifyEnabled")?.let { prefs[Keys.NOTIFY_ENABLED] = it; count++ }
+            optInt("minNotifyTier")?.let { prefs[Keys.MIN_NOTIFY_TIER] = it.coerceIn(0, 6); count++ }
+            optInt("minNotifyMagnitudeX10")?.let { prefs[Keys.MIN_NOTIFY_MAGNITUDE] = it.coerceIn(0, 90); count++ }
+            optBool("quietHoursEnabled")?.let { prefs[Keys.QUIET_HOURS_ENABLED] = it; count++ }
+            optInt("quietStartHour")?.let { prefs[Keys.QUIET_START_HOUR] = it.coerceIn(0, 23); count++ }
+            optInt("quietEndHour")?.let { prefs[Keys.QUIET_END_HOUR] = it.coerceIn(0, 23); count++ }
+            optString("watchAreas")?.let { _ ->
+                runCatching {
+                    val arr = root.getJSONArray("watchAreas")
+                    val set = (0 until arr.length()).mapNotNull { i -> parseWatchArea(arr.getString(i)) }.toSet()
+                    prefs[Keys.WATCH_AREAS] = set.map { it.serialize() }.toSet()
+                    count++
+                }
+            }
+            optBool("wifiOnlyDownload")?.let { prefs[Keys.WIFI_ONLY_DOWNLOAD] = it; count++ }
+            optBool("silentDownload")?.let { prefs[Keys.SILENT_DOWNLOAD] = it; count++ }
+            optString("themeMode")?.let { v ->
+                runCatching { ThemeMode.valueOf(v) }.getOrNull()?.let { prefs[Keys.THEME_MODE] = it.name; count++ }
+            }
+            optString("locationMode")?.let { v ->
+                runCatching { LocationMode.valueOf(v) }.getOrNull()?.let { prefs[Keys.LOCATION_MODE] = it.name; count++ }
+            }
+            optString("updateSourceMode")?.let { v ->
+                runCatching { UpdateSourceMode.valueOf(v) }.getOrNull()?.let { prefs[Keys.UPDATE_SOURCE_MODE] = it.name; count++ }
+            }
+            optString("customUpdateUrl")?.let { prefs[Keys.CUSTOM_UPDATE_URL] = it; count++ }
+            optString("updateProxyPrefix")?.let { prefs[Keys.UPDATE_PROXY_PREFIX] = it; count++ }
+        }
+        return count
+    }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         dataStore.edit { prefs -> block(prefs) }

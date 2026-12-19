@@ -85,7 +85,8 @@ class WolfxRemoteDataSource(
             }
         // 全球源由 GlobalQuakeRemoteDataSource 处理，这里安全跳过
         QuakeSource.UNKNOWN, QuakeSource.USGS, QuakeSource.EMSC,
-        QuakeSource.CWA, QuakeSource.HKO -> ApiResult.Success(emptyList())
+        QuakeSource.CWA, QuakeSource.HKO, QuakeSource.GEONET, QuakeSource.BMKG ->
+            ApiResult.Success(emptyList())
     }
 
     suspend fun fetchChinaEew(source: QuakeSource = QuakeSource.CENC): ApiResult<EewAlert?> =
