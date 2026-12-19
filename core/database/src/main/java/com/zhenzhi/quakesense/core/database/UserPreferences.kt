@@ -18,10 +18,44 @@ import java.io.IOException
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/**
+ * 新装用户默认开启的台网。
+ *
+ * 说明：地方源 SC/FJ/CQ 只有实时预警、没有历史列表，默认开启会在列表里产生
+ * 只有预警的孤立条目，因此默认关闭，用户可在设置页按需打开。
+ * 4 个全球源（USGS/EMSC/CWA/HKO）都是免费免鉴权的正式数据源，默认全部开启，
+ * 避免「新加的源默认关闭、用户以为没数据」的体验问题。
+ */
+val DEFAULT_SOURCES: Set<QuakeSource> = setOf(
+    QuakeSource.CENC, QuakeSource.JMA,
+    QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO,
+)
+
+/** 需要一次性补齐到存量用户选择里的全球源（相对 v0.0.7 及之前新增） */
+private val GLOBAL_SOURCES: Set<QuakeSource> = setOf(
+    QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO,
+)
+
+/**
+ * 迁移合并规则（纯函数，便于单测）：把存量 source 名称集合与 4 个全球源取并集。
+ * - 空/全非法 → 回退到新装默认（本身已含 4 个全球源）
+ * - 保留用户原有合法选择，再补齐全球源
+ */
+internal fun mergeSourcesForMigration(stored: Set<String>?): Set<QuakeSource> {
+    val existing = if (stored.isNullOrEmpty()) {
+        DEFAULT_SOURCES
+    } else {
+        stored.mapNotNull { name ->
+            runCatching { QuakeSource.valueOf(name) }.getOrNull()
+        }.toSet().ifEmpty { DEFAULT_SOURCES }
+    }
+    return existing + GLOBAL_SOURCES
+}
+
 /** 用户设置的内存快照。UI 直接读它，不直接读 DataStore。 */
 data class UserSettings(
-    /** 想知道哪些台网的地震（默认含一个全球源 USGS，覆盖中日之外的地震） */
-    val sources: Set<QuakeSource> = setOf(QuakeSource.CENC, QuakeSource.JMA, QuakeSource.USGS),
+    /** 想知道哪些台网的地震（默认含中日 + 4 个全球源） */
+    val sources: Set<QuakeSource> = DEFAULT_SOURCES,
     /** 是否后台常驻监听 EEW */
     val eewEnabled: Boolean = false,
     /** 是否允许发通知 */
@@ -73,6 +107,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val CUSTOM_UPDATE_URL = stringPreferencesKey("custom_update_url")
         val UPDATE_PROXY_PREFIX = stringPreferencesKey("update_proxy_prefix")
         val LOCATION_MODE = stringPreferencesKey("location_mode")
+        /** v0.0.8 一次性迁移标记：是否已把 4 个全球源并入存量用户选择 */
+        val SOURCES_MIGRATED_V008 = booleanPreferencesKey("sources_migrated_v008")
     }
 
     val settings: Flow<UserSettings> = dataStore.data
@@ -85,13 +121,12 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
 
     private fun Preferences.toSettings(): UserSettings {
         val storedSources = this[Keys.SOURCES]
-        val defaultSources = setOf(QuakeSource.CENC, QuakeSource.JMA, QuakeSource.USGS)
         val sources = if (storedSources.isNullOrEmpty()) {
-            defaultSources
+            DEFAULT_SOURCES
         } else {
             storedSources.mapNotNull { name ->
                 runCatching { QuakeSource.valueOf(name) }.getOrNull()
-            }.toSet().ifEmpty { defaultSources }
+            }.toSet().ifEmpty { DEFAULT_SOURCES }
         }
 
         return UserSettings(
@@ -109,10 +144,31 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         )
     }
 
+    /**
+     * v0.0.8 一次性迁移：把 4 个全球源并入存量用户的数据源选择。
+     *
+     * 背景：v0.0.7 及之前的用户，DataStore 里存的是旧 sources（CENC/JMA/SC/FJ/CQ），
+     * 不包含 v0.0.8 新增的 USGS/EMSC/CWA/HKO。若不迁移，这些源在设置页显示为关闭，
+     * 也永远不会被拉取，用户看到的就是「新加的几个源都没有数据」。
+     *
+     * 策略：仅执行一次（[Keys.SOURCES_MIGRATED_V008] 标记）。
+     *  - 存量源与 4 个全球源取并集，保留用户原有选择；
+     *  - 迁移后用户可自由关闭任意源，标记确保不再被重新打开。
+     * 幂等：重复调用安全。
+     */
+    suspend fun migrateGlobalSourcesOnce() = edit { prefs ->
+        if (prefs[Keys.SOURCES_MIGRATED_V008] == true) return@edit
+        val merged = mergeSourcesForMigration(prefs[Keys.SOURCES])
+        prefs[Keys.SOURCES] = merged.map { it.name }.toSet()
+        prefs[Keys.SOURCES_MIGRATED_V008] = true
+    }
+
     suspend fun setSources(sources: Set<QuakeSource>) = edit { prefs ->
         // 至少保留一个数据源，否则列表永远是空的
         val safe = sources.ifEmpty { setOf(QuakeSource.CENC) }
         prefs[Keys.SOURCES] = safe.map { it.name }.toSet()
+        // 用户主动改过 choice，视为已完成迁移，避免下次又把源加回来
+        prefs[Keys.SOURCES_MIGRATED_V008] = true
     }
 
     suspend fun setEewEnabled(enabled: Boolean) = edit { it[Keys.EEW_ENABLED] = enabled }

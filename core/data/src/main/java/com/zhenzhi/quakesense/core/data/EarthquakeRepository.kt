@@ -66,6 +66,9 @@ class EarthquakeRepository(
      * @param force 忽略节流强制刷新（下拉刷新时用）
      */
     suspend fun refresh(force: Boolean = false): ApiResult<Int> = withContext(dispatchers.io) {
+        // v0.0.8 一次性迁移：老用户升级后把 4 个全球源并入选择（幂等、只执行一次）。
+        // 必须在读 sources 之前完成，否则首次刷新仍按旧选择拉取，全球源依旧没数据。
+        preferences.migrateGlobalSourcesOnce()
         val currentSettings = preferences.settings.first()
         val allSources = currentSettings.sources.toList()
 

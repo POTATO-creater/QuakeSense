@@ -3,6 +3,7 @@ package com.zhenzhi.quakesense.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zhenzhi.quakesense.core.common.LocationMode
+import com.zhenzhi.quakesense.core.data.EarthquakeRepository
 import com.zhenzhi.quakesense.core.database.ThemeMode
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.UserSettings
@@ -25,6 +26,7 @@ class SettingsViewModel(
     private val preferences: UserPreferences,
     private val updateManager: UpdateManager,
     val currentVersionName: String,
+    private val repository: EarthquakeRepository? = null,
 ) : ViewModel() {
 
     val settings: StateFlow<UserSettings> = preferences.settings.stateIn(
@@ -41,6 +43,9 @@ class SettingsViewModel(
             if (enabled) current += source else current -= source
             if (current.isEmpty()) return@launch // 至少保留一个数据源
             preferences.setSources(current)
+            // 开关变更后立刻拉一次，避免用户回到列表页仍是旧数据、误以为「源没数据」。
+            // 失败不影响设置保存（刷新内部已隔离各源错误），列表页下次进入仍会重试。
+            repository?.refresh(force = true)
         }
     }
 

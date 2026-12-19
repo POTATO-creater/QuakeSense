@@ -1,19 +1,18 @@
 {
-  "versionCode": 8,
-  "versionName": "0.0.8",
+  "versionCode": 9,
+  "versionName": "0.0.9",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T04:09:06Z",
+  "publishedAt": "2026-12-19T08:19:49Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.8/QuakeSense-0.0.8.apk",
-  "sha256": "d3a9aad45334bf732d725bf1060f050007f89e9a2f22a296fa58cb80b015e10c",
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.9/QuakeSense-0.0.9.apk",
+  "sha256": "e1587985c72e0bf0191792dba451f15ae599d6b832e4cc0df0591bd4ffc21185",
   "sizeBytes": 12427399,
   "changelog": [
-    "**全球地震源**：接入 USGS（全球 M4.5+）、EMSC（全球/欧洲）、中国台湾地区（ExpTech 转发）、中国香港天文台（全球 M6+ 速报），全部免 key、免注册",
-    "默认开启 USGS：新装用户在中日之外也能看到全球地震；四个源均可在设置页开关、列表页筛选",
-    "单源失败隔离：全球源与 Wolfx 分域拉取、合并落库，任一源失败不影响其他源显示",
-    "震度不混算：全球源的 MMI / CWA 10 级震度等按各自体系写入详情，不与中国烈度、日本震度混用",
-    "容错解析：4 种格式（GeoJSON / JSON 数组 / 单对象）用实测样本单测覆盖，脏数据不崩"
+    "数据源迁移：老用户升级后自动补齐 USGS / EMSC / 中国台湾 / 中国香港 4 个源，修复「新加的源没有数据」",
+    "新装默认全开：4 个全球源 + 中日两源默认开启，装好即能看到全球地震",
+    "开关即时生效：设置页切换数据源后立即拉取，回列表即可看到该源内容",
+    "迁移规则 5 个单测覆盖，全量编译与双构建通过"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.8"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.9"
 }

@@ -32,7 +32,10 @@
 | `core/network/.../NetworkFactory.kt` | `createGlobalQuakeApi()`，复用 OkHttp | 改 UA/超时/连接池影响全局 |
 | `core/network/.../model/Models.kt` | `QuakeSource` 加 4 个枚举 + `isGlobal` | 加源要同步设置页/筛选表 |
 | `core/data/.../EarthquakeRepository.kt` | `refresh()` 按 `isGlobal` 分流并合并落库 | 合并逻辑/去重在这里 |
-| `core/database/.../UserPreferences.kt` | 默认源含 USGS | 改默认勾选行为 |
+| `core/database/.../UserPreferences.kt` | 默认源、`mergeSourcesForMigration()` 迁移规则、迁移标记 | 改默认勾选/迁移行为，同步 SourceMigrationTest |
+| `core/database/src/test/.../SourceMigrationTest.kt` | 迁移合并规则单测（5 例） | 改迁移逻辑必须补测试 |
+| `core/data/.../EarthquakeRepository.kt` | `refresh()` 开头触发一次性迁移 | 迁移时机 |
+| `feature/settings/.../SettingsViewModel.kt` | `toggleSource()` 后立即 refresh | 开关即时生效逻辑 |
 | `app/.../AppContainer.kt` | 组装 globalRemote 并注入 Repository | 新建对象只在这里 |
 | `feature/settings/.../SettingsScreen.kt` | `DATA_SOURCE_OPTIONS` 数据源开关 | 加源要加一行 |
 | `feature/list/.../EarthquakeListScreen.kt` | `FILTER_SOURCES` 筛选 chip | 加源要加一行 |
@@ -106,7 +109,16 @@ UI 层完全无感——只是多了 4 个 `QuakeSource` 和筛选 chip。
 
 ## 5. 默认行为与诚实性
 
-- **默认勾选**：CENC + JMA + USGS（新装用户）。老用户保留原有选择，不擅自改动。
+- **默认勾选**：CENC + JMA + USGS + EMSC + CWA + HKO（新装用户，全部 4 个全球源默认开启）。
+  地方源 SC/FJ/CQ 只有实时预警，默认关闭、按需开启。
+- **老用户迁移（v0.0.8 修复，v0.0.9 发布）**：老用户 DataStore 里存的是旧 sources，
+  原本不含 4 个全球源，导致升级后这些源默认关闭、列表筛选永远为空（表现为「新加的源没数据」）。
+  `UserPreferences.migrateGlobalSourcesOnce()` 在每次 `refresh()` 前幂等执行一次：
+  把 4 个全球源并入存量选择（保留用户原有选择），并打 `sources_migrated_v008` 标记只执行一次。
+  用户此后可自由关闭任意源，标记确保不再被重新打开。合并规则见 `mergeSourcesForMigration()` 纯函数 +
+  `SourceMigrationTest`（5 例）。
+- **开关即时生效**：设置页 `toggleSource()` 写入 DataStore 后立即调用 `repository.refresh(force=true)`，
+  回到列表页即可看到新开启源的数据，无需手动下拉。
 - **免鉴权**：4 个源都不需要 key，符合本项目「用户装了就能用」的原则。
 - **标注来源**：列表/详情显示 `QuakeSource.displayName`（如「美国地质调查局」）。
 - **第三方转发**：CWA 经 ExpTech 转发、非官方预警，info 明确标注「ExpTech 转发，以官方发布为准」。

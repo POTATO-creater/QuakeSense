@@ -127,6 +127,7 @@ fun QuakeSenseApp(container: AppContainer) {
                                 preferences = container.preferences,
                                 updateManager = container.updateManager,
                                 currentVersionName = container.versionName,
+                                repository = container.repository,
                             )
                         }
                     },
