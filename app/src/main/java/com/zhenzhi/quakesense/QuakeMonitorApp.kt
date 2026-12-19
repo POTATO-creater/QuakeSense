@@ -21,6 +21,7 @@ import com.zhenzhi.quakesense.feature.list.EarthquakeListRoute
 import com.zhenzhi.quakesense.feature.list.EarthquakeListViewModel
 import com.zhenzhi.quakesense.feature.map.MapRoute
 import com.zhenzhi.quakesense.feature.map.MapViewModel
+import com.zhenzhi.quakesense.feature.settings.PrivacyPolicyScreen
 import com.zhenzhi.quakesense.feature.settings.SettingsRoute
 import com.zhenzhi.quakesense.feature.settings.SettingsViewModel
 import com.zhenzhi.quakesense.feature.station.StationRoute
@@ -135,10 +136,16 @@ fun QuakeSenseApp(container: AppContainer) {
                 SettingsRoute(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
+                    onOpenPrivacy = { navController.navigate(Route.PRIVACY) },
                     onEewToggle = { enabled ->
                         if (enabled) EewService.start(context) else EewService.stop(context)
                     },
                 )
+            }
+
+            // ---------------- 隐私政策 ----------------
+            composable(Route.PRIVACY) {
+                PrivacyPolicyScreen(onBack = { navController.popBackStack() })
             }
         }
 
@@ -154,4 +161,5 @@ object Route {
     const val SETTINGS = "settings"
     const val MAP = "map"
     const val STATION = "station"
+    const val PRIVACY = "privacy"
 }

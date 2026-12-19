@@ -35,6 +35,9 @@ class GlobalQuakeParser(
     // ------------------------------------------------------------------
     // USGS：GeoJSON FeatureCollection
     // ------------------------------------------------------------------
+    /** USGS 一次最多保留的条数（按发震时间倒序取前 50 条），避免一次拉取过多 */
+    private val USGS_MAX_ITEMS = 50
+
     fun parseUsgs(raw: String): List<Earthquake> {
         val root = parseRoot(raw) ?: return emptyList()
         val features = root.array("features") ?: return emptyList()
@@ -42,19 +45,25 @@ class GlobalQuakeParser(
             runCatching { parseUsgsFeature(element as? JsonObject ?: return@runCatching null) }
                 .getOrNull()
         }
+            .sortedByDescending { it.originTime }
+            .take(USGS_MAX_ITEMS)
     }
 
     private fun parseUsgsFeature(feature: JsonObject): Earthquake? {
         val props = feature.obj("properties") ?: return null
         val id = feature.string("id") ?: return null
         val mag = props.double("mag")
-        val place = props.string("place") ?: props.string("title") ?: "未知区域"
+        val rawPlace = props.string("place") ?: props.string("title") ?: "未知区域"
+        // 英文地名用内置离线词典翻译成中文（免费、零额外请求）
+        val place = UsgsPlaceTranslator.translate(rawPlace)
         val timeMs = props.long("time")
         val coords = feature.obj("geometry")?.array("coordinates")
         val (lon, lat, depth) = coords?.toFloatTriple() ?: Triple(null, null, null)
 
-        // MMI 是修订麦加利烈度，与中国烈度/日本震度不同体系——只写 info，不塞进 intensity
-        val mmi = props.double("mmi")
+        // MMI（修订麦加利烈度）是独立体系，不与 CENC 烈度/JMA 震度混算；
+        // 优先取 mmi，缺失时退回 cdi（社区报告烈度）。
+        val mmi = props.double("mmi") ?: props.double("cdi")
+        val intensity = SeismicIntensity.fromMmi(mmi)
         val intensityNote = mmi?.let { "MMI ${fmt(it)}" }.orEmpty()
 
         return Earthquake(
@@ -66,12 +75,13 @@ class GlobalQuakeParser(
             magnitudeRaw = mag?.let { fmt(it) }.orEmpty(),
             magnitudeValue = mag,
             depthRaw = depth?.let { "${it.toInt()}km" }.orEmpty(),
-            intensity = SeismicIntensity.Unknown,
+            intensity = intensity,
             latitude = lat,
             longitude = lon,
             originTime = timeMs?.let { Instant.ofEpochMilli(it) },
             reportTime = props.long("updated")?.let { Instant.ofEpochMilli(it) },
-            info = listOf("USGS 全球数据", intensityNote).filter { it.isNotBlank() }.joinToString(" · "),
+            info = listOf("USGS 全球数据", intensityNote, "原文地名：$rawPlace")
+                .filter { it.isNotBlank() }.joinToString(" · "),
             isReviewed = props.string("status") == "reviewed",
         )
     }

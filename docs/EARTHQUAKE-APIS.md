@@ -42,6 +42,7 @@ https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson
 
 # 自定义查询（FDSN Event Web Service，支持时间/经纬度/震级过滤）
 https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=...&minmagnitude=4.5
+# 本应用实际使用：从现在往前 30 天 + 服务端按时间倒序只返回 50 条（GlobalQuakeApi.usgsQueryUrl()）
 ```
 
 ### 数据格式（GeoJSON）
@@ -275,7 +276,7 @@ WebSocket 实时：wss://equake.top/
 
 | 源 | 端点 | HTTP | 免 key |
 |---|---|---|---|
-| USGS | `.../4.5_day.geojson` | 200 | ✅ |
+| USGS | `fdsnws/event/1/query`（近30天·limit=50） | 200 | ✅ |
 | EMSC | `seismicportal.eu/fdsnws/event/1/query` | 200 | ✅ |
 | ExpTech | `api.core.exptech.dev/api/v2/eq/report` | 200 | ✅ |
 | HKO | `data.weather.gov.hk/...earthquake.php` | 200 | ✅ |

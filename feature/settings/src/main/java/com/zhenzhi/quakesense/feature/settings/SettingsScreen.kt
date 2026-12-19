@@ -55,6 +55,7 @@ import com.zhenzhi.quakesense.core.update.UpdateUiState
 fun SettingsRoute(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onEewToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -66,6 +67,7 @@ fun SettingsRoute(
         updateState = updateState,
         currentVersionName = viewModel.currentVersionName,
         onBack = onBack,
+        onOpenPrivacy = onOpenPrivacy,
         onToggleSource = viewModel::toggleSource,
         onEewToggle = { enabled ->
             viewModel.setEewEnabled(enabled)
@@ -93,6 +95,7 @@ fun SettingsScreen(
     updateState: UpdateUiState,
     currentVersionName: String,
     onBack: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onToggleSource: (QuakeSource, Boolean) -> Unit,
     onEewToggle: (Boolean) -> Unit,
     onNotifyToggle: (Boolean) -> Unit,
@@ -275,7 +278,9 @@ fun SettingsScreen(
                 InfoLine("数据来源", "Wolfx Open API")
                 Spacer(Modifier.height(8.dp))
                 InfoLine("项目性质", "个人学习项目 · 非官方应用")
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(4.dp))
+                TextButton(onClick = onOpenPrivacy) { Text("隐私政策") }
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "本应用的预警与地震信息仅供参考，不构成任何安全保证。" +
                         "紧急情况下请以当地官方机构发布的权威信息为准。",

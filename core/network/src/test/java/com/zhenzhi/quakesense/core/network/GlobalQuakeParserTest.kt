@@ -1,5 +1,6 @@
 package com.zhenzhi.quakesense.core.network
 
+import com.zhenzhi.quakesense.core.common.IntensityScale
 import com.zhenzhi.quakesense.core.common.SeismicIntensity
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
 import org.junit.Assert.assertEquals
@@ -35,7 +36,8 @@ class GlobalQuakeParserTest {
         assertEquals(34.9484, q.latitude!!, 0.0001)
         assertEquals("10km", q.depthRaw)
         assertNotNull(q.originTime)
-        assertEquals(SeismicIntensity.Unknown, q.intensity) // MMI 不混算进烈度
+        assertEquals(IntensityScale.MMI, q.intensity.scale) // MMI 用独立体系，不混进 CENC/JMA
+        assertEquals("MMI 5.7", q.intensity.displayName)
         assertTrue(q.info.contains("MMI 5.7"))
         assertTrue(q.isReviewed)
     }

@@ -23,7 +23,7 @@
 | 日本气象厅 特别情报 | `GET https://api.wolfx.jp/jma_special_eq.json` | `WolfxApi.jmaSpecialEq()` → `parseSpecialEq()` | 数据层就绪，UI 待做 |
 | 地震详细（含各地观测） | `GET https://api.wolfx.jp/jma_earthquake_detail.json` | 未接入 | v0.1 计划 |
 | 聚合预警通道 | `wss://ws-api.wolfx.jp/all_eew` | `EewSocketClient` + `EewService` | 已用于后台监听 |
-| USGS 全球地震列表 | `GET https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson` | `GlobalQuakeApi.usgsFeed()` → `parseUsgs()` | 已接入，免鉴权，默认开启（详见 `docs/GLOBAL-QUAKES.md`） |
+| USGS 全球地震列表 | `GET https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=...&endtime=...&orderby=time&limit=50&minmagnitude=4.5`（近 30 天，动态构造） | `GlobalQuakeApi.usgsQueryUrl()` → `usgsFeed()` → `parseUsgs()` | 已接入，免鉴权，默认开启（详见 `docs/GLOBAL-QUAKES.md`） |
 | EMSC 全球地震列表 | `GET https://www.seismicportal.eu/fdsnws/event/1/query` | `GlobalQuakeApi.emscQuery()` → `parseEmsc()` | 已接入，免鉴权 |
 | 中国台湾地区地震列表 | `GET https://api.core.exptech.dev/api/v2/eq/report` | `GlobalQuakeApi.expTechReports()` → `parseExpTech()` | 已接入，免鉴权，ExpTech 转发 |
 | 中国香港天文台地震速报 | `GET https://data.weather.gov.hk/weatherAPI/opendata/earthquake.php` | `GlobalQuakeApi.hkoEarthquakes()` → `parseHko()` | 已接入，免鉴权，仅 M6+ |

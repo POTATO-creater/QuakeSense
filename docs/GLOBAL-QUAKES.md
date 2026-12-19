@@ -12,7 +12,7 @@
 
 | QuakeSource | 机构/地区 | 端点（免 key） | 格式 | 实测国内可达 |
 |---|---|---|---|---|
-| `USGS` | 美国地质调查局 | `earthquake.usgs.gov/.../summary/4.5_day.geojson` | GeoJSON | 200 ✅ |
+| `USGS` | 美国地质调查局 | `earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=...&endtime=...&orderby=time&limit=50&minmagnitude=4.5`（近 30 天，由 `GlobalQuakeApi.usgsQueryUrl()` 动态构造） | GeoJSON | 200 ✅ |
 | `EMSC` | 欧洲-地中海地震中心 | `seismicportal.eu/fdsnws/event/1/query?...` | GeoJSON | 200 ✅ |
 | `CWA` | 中国台湾地区气象部门（ExpTech 转发） | `api.core.exptech.dev/api/v2/eq/report?limit=30` | JSON 数组 | 200 ✅ |
 | `HKO` | 中国香港天文台 | `data.weather.gov.hk/weatherAPI/opendata/earthquake.php?dataType=qem&lang=sc` | 单对象/数组 | 200 ✅ |
@@ -131,7 +131,7 @@ UI 层完全无感——只是多了 4 个 `QuakeSource` 和筛选 chip。
 - 单测：`core/network/src/test/.../GlobalQuakeParserTest.kt`，用 2026-12-19 实测样本。
 - 手动验证端点可达性：
   ```bash
-  curl -s -o /dev/null -w "%{http_code}" "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
+  curl -s -o /dev/null -w "%{http_code}" "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-11-19T00:00:00&endtime=2026-12-19T00:00:00&orderby=time&limit=50&minmagnitude=4.5"
   curl -s -o /dev/null -w "%{http_code}" "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=1"
   curl -s -o /dev/null -w "%{http_code}" "https://api.core.exptech.dev/api/v2/eq/report"
   curl -s -o /dev/null -w "%{http_code}" "https://data.weather.gov.hk/weatherAPI/opendata/earthquake.php?dataType=qem&lang=sc"

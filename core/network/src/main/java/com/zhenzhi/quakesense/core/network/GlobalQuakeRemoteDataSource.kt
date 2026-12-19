@@ -6,6 +6,9 @@ import com.zhenzhi.quakesense.core.common.AppDispatchers
 import com.zhenzhi.quakesense.core.common.AppLog
 import com.zhenzhi.quakesense.core.network.model.Earthquake
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
@@ -24,21 +27,25 @@ class GlobalQuakeRemoteDataSource(
 ) {
 
     suspend fun fetch(source: QuakeSource): ApiResult<List<Earthquake>> = when (source) {
-        QuakeSource.USGS -> safeCall { parser.parseUsgs(api.usgsFeed(GlobalQuakeApi.URL_USGS)) }
+        QuakeSource.USGS -> safeCall { parser.parseUsgs(api.usgsFeed(GlobalQuakeApi.usgsQueryUrl())) }
         QuakeSource.EMSC -> safeCall { parser.parseEmsc(api.emscQuery(GlobalQuakeApi.URL_EMSC)) }
         QuakeSource.CWA -> safeCall { parser.parseExpTech(api.expTechReports(GlobalQuakeApi.URL_EXPTECH)) }
         QuakeSource.HKO -> safeCall { parser.parseHko(api.hkoEarthquakes(GlobalQuakeApi.URL_HKO)) }
         else -> ApiResult.Success(emptyList())
     }
 
-    /** 并发拉取多个源，单源失败不影响其他源（与 Wolfx 的合并策略一致） */
+    /** 并发拉取多个源（所有请求合并成一批发出），单源失败不影响其他源（与 Wolfx 的合并策略一致） */
     suspend fun fetchAll(sources: List<QuakeSource>): ApiResult<List<Earthquake>> =
         withContext(dispatchers.io) {
+            if (sources.isEmpty()) return@withContext ApiResult.Success(emptyList())
+            val results = coroutineScope {
+                sources.map { source -> async { source to fetch(source) } }.awaitAll()
+            }
             val merged = mutableListOf<Earthquake>()
             var lastFailure: ApiResult.Failure? = null
             var successCount = 0
-            for (source in sources) {
-                when (val result = fetch(source)) {
+            for ((source, result) in results) {
+                when (result) {
                     is ApiResult.Success -> { successCount++; merged += result.data }
                     is ApiResult.Failure -> {
                         AppLog.w("全球源 $source 拉取失败：${result.message}")

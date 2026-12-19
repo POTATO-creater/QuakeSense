@@ -1,18 +1,19 @@
 {
-  "versionCode": 9,
-  "versionName": "0.0.9",
+  "versionCode": 10,
+  "versionName": "0.1.0",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T08:19:49Z",
+  "publishedAt": "2026-12-19T08:58:45Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.9/QuakeSense-0.0.9.apk",
-  "sha256": "e1587985c72e0bf0191792dba451f15ae599d6b832e4cc0df0591bd4ffc21185",
-  "sizeBytes": 12427399,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.0/QuakeSense-0.1.0.apk",
+  "sha256": "5fc95e4cba89c8cf53e3a860c37f8e889a6d437deaee4c0222788751b909f1f9",
+  "sizeBytes": 12443783,
   "changelog": [
-    "数据源迁移：老用户升级后自动补齐 USGS / EMSC / 中国台湾 / 中国香港 4 个源，修复「新加的源没有数据」",
-    "新装默认全开：4 个全球源 + 中日两源默认开启，装好即能看到全球地震",
-    "开关即时生效：设置页切换数据源后立即拉取，回列表即可看到该源内容",
-    "迁移规则 5 个单测覆盖，全量编译与双构建通过"
+    "隐私政策页：设置 → 关于 → 隐私政策，说明数据收集、权限用途与第三方数据源",
+    "修复 USGS 烈度显示为空：新增 MMI 独立体系，优先 mmi、回退 cdi",
+    "USGS 改用「时光机」查询：近 30 天内服务端按时间倒序只返回最近 50 条，刷新更快",
+    "USGS 地名离线词典翻译为中文，零额外网络请求",
+    "所有请求合并并发拉取，刷新耗时取决于最慢的一路"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.9"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.0"
 }

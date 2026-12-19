@@ -2,6 +2,9 @@ package com.zhenzhi.quakesense.core.network
 
 import retrofit2.http.GET
 import retrofit2.http.Url
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 /**
  * 全球/地区免费地震源 API。
@@ -16,7 +19,7 @@ import retrofit2.http.Url
  */
 interface GlobalQuakeApi {
 
-    /** USGS 过去一天 M4.5+ 的 GeoJSON feed（每分钟更新） */
+    /** USGS FDSN Event 查询（近 30 天、M4.5+、按时间倒序取最近 50 条） */
     @GET
     suspend fun usgsFeed(@Url url: String): String
 
@@ -33,7 +36,24 @@ interface GlobalQuakeApi {
     suspend fun hkoEarthquakes(@Url url: String): String
 
     companion object {
-        const val URL_USGS = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
+        private val FDSN_TIME: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss").withZone(ZoneOffset.UTC)
+
+        /**
+         * 构造 USGS「时光机」查询：从 1 个月前到现在，按发震时间倒序、服务端只返回最近 50 条（M4.5+）。
+         *
+         * 相比 `4.5_day.geojson` 一次性返回整日全部事件再在客户端截断，
+         * 时间窗拉到 30 天 + limit=50 由服务端截断，返回体更小、解析更快，
+         * 且不会出现「当天刚好没大震 → 列表空白」。
+         */
+        fun usgsQueryUrl(now: Instant = Instant.now()): String {
+            val end = FDSN_TIME.format(now)
+            val start = FDSN_TIME.format(now.minusSeconds(30L * 24 * 3600))
+            return "https://earthquake.usgs.gov/fdsnws/event/1/query" +
+                "?format=geojson&starttime=$start&endtime=$end" +
+                "&orderby=time&limit=50&minmagnitude=4.5"
+        }
+
         const val URL_EMSC = "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=50&minmagnitude=4&orderby=time"
         const val URL_EXPTECH = "https://api.core.exptech.dev/api/v2/eq/report?limit=30"
         const val URL_HKO = "https://data.weather.gov.hk/weatherAPI/opendata/earthquake.php?dataType=qem&lang=sc"

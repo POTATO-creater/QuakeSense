@@ -11,6 +11,9 @@ import com.zhenzhi.quakesense.core.network.model.ServerTime
 import com.zhenzhi.quakesense.core.network.model.SpecialReport
 import com.zhenzhi.quakesense.core.network.model.TsunamiStatus
 import com.zhenzhi.quakesense.core.network.model.UserLocation
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
@@ -37,37 +40,29 @@ class WolfxRemoteDataSource(
     /**
      * 合并多源地震列表，按发震时刻倒序。
      *
-     * 单个源失败不影响其他源：只要有一个源成功就返回成功，
+     * 所有源**并发拉取**（所有请求合并成一批发出），总耗时取决于最慢的那个源，
+     * 而不是各源耗时之和。单个源失败不影响其他源：只要有一个源成功就返回成功，
      * 失败的源会在日志里留痕，UI 上不阻断。
      */
     suspend fun fetchEarthquakes(sources: List<QuakeSource>): ApiResult<List<Earthquake>> =
         withContext(dispatchers.io) {
+            val wolfxSources = sources.filter {
+                it == QuakeSource.CENC || it == QuakeSource.JMA ||
+                    it == QuakeSource.SC || it == QuakeSource.FJ || it == QuakeSource.CQ
+            }
+            if (wolfxSources.isEmpty()) return@withContext ApiResult.Success(emptyList())
+
+            val results = coroutineScope {
+                wolfxSources.map { source -> async { fetchWolfxSource(source) } }.awaitAll()
+            }
+
             val merged = mutableListOf<Earthquake>()
             var lastFailure: ApiResult.Failure? = null
             var successCount = 0
-
-            for (source in sources) {
-                when (source) {
-                    QuakeSource.CENC, QuakeSource.JMA -> {
-                        // 有历史列表接口，整批并入
-                        when (val result = if (source == QuakeSource.CENC) fetchCencEqList() else fetchJmaEqList()) {
-                            is ApiResult.Success -> { successCount++; merged += result.data }
-                            is ApiResult.Failure -> lastFailure = result
-                        }
-                    }
-                    QuakeSource.SC, QuakeSource.FJ, QuakeSource.CQ -> {
-                        // 地方台网只有预警：有有效预警就并入一条，无预警（null）也算成功但不加数据
-                        when (val result = fetchLocalEewAsEarthquake(source)) {
-                            is ApiResult.Success -> {
-                                successCount++
-                                result.data?.let { merged += it }
-                            }
-                            is ApiResult.Failure -> lastFailure = result
-                        }
-                    }
-                    // 全球源由 GlobalQuakeRemoteDataSource 处理，这里传进来也应安全跳过
-                    QuakeSource.UNKNOWN, QuakeSource.USGS, QuakeSource.EMSC,
-                    QuakeSource.CWA, QuakeSource.HKO -> continue
+            for (result in results) {
+                when (result) {
+                    is ApiResult.Success -> { successCount++; merged += result.data }
+                    is ApiResult.Failure -> lastFailure = result
                 }
             }
 
@@ -77,6 +72,21 @@ class WolfxRemoteDataSource(
                 else -> ApiResult.Success(emptyList())
             }
         }
+
+    /** 拉取单个 Wolfx 源并统一成列表结果（供并发合并用） */
+    private suspend fun fetchWolfxSource(source: QuakeSource): ApiResult<List<Earthquake>> = when (source) {
+        QuakeSource.CENC -> fetchCencEqList()
+        QuakeSource.JMA -> fetchJmaEqList()
+        // 地方台网只有预警：有有效预警就并入一条，无预警（null）也算成功但不加数据
+        QuakeSource.SC, QuakeSource.FJ, QuakeSource.CQ ->
+            when (val r = fetchLocalEewAsEarthquake(source)) {
+                is ApiResult.Success -> ApiResult.Success(listOfNotNull(r.data))
+                is ApiResult.Failure -> r
+            }
+        // 全球源由 GlobalQuakeRemoteDataSource 处理，这里安全跳过
+        QuakeSource.UNKNOWN, QuakeSource.USGS, QuakeSource.EMSC,
+        QuakeSource.CWA, QuakeSource.HKO -> ApiResult.Success(emptyList())
+    }
 
     suspend fun fetchChinaEew(source: QuakeSource = QuakeSource.CENC): ApiResult<EewAlert?> =
         safeCall {

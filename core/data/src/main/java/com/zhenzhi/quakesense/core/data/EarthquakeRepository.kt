@@ -22,6 +22,8 @@ import com.zhenzhi.quakesense.core.network.model.ServerTime
 import com.zhenzhi.quakesense.core.network.model.SpecialReport
 import com.zhenzhi.quakesense.core.network.model.TsunamiStatus
 import com.zhenzhi.quakesense.core.network.model.UserLocation
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -77,11 +79,17 @@ class EarthquakeRepository(
         val wolfxSources = allSources.filter { !it.isGlobal }
         val globalSources = allSources.filter { it.isGlobal }
 
-        val wolfxResult: ApiResult<List<Earthquake>> = remote.fetchEarthquakes(wolfxSources)
-        val globalResult: ApiResult<List<Earthquake>> = if (globalSources.isNotEmpty() && globalRemote != null) {
-            globalRemote.fetchAll(globalSources)
-        } else {
-            ApiResult.Success(emptyList<Earthquake>())
+        // 两大域并发拉取（所有请求合并成一批发出），总耗时取最慢的一路
+        val (wolfxResult, globalResult) = coroutineScope {
+            val wolfxDeferred = async { remote.fetchEarthquakes(wolfxSources) }
+            val globalDeferred = async {
+                if (globalSources.isNotEmpty() && globalRemote != null) {
+                    globalRemote.fetchAll(globalSources)
+                } else {
+                    ApiResult.Success(emptyList<Earthquake>())
+                }
+            }
+            wolfxDeferred.await() to globalDeferred.await()
         }
 
         val merged = mutableListOf<Earthquake>()
