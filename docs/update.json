@@ -1,19 +1,19 @@
 {
-  "versionCode": 5,
-  "versionName": "0.0.5",
+  "versionCode": 6,
+  "versionName": "0.0.6",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-18T11:14:17Z",
+  "publishedAt": "2026-12-19T01:47:12Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.5/QuakeSense-0.0.5.apk",
-  "sha256": "8c3d50ed1a04ff67e3cf044065229224d9720624846330173328b7cefe6aedbf",
-  "sizeBytes": 12361811,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.6/QuakeSense-0.0.6.apk",
+  "sha256": "22d5d89ce509bf98c5c374aeb21c2a953e5b6ebb60aecdd469565b105f6caff6",
+  "sizeBytes": 12378195,
   "changelog": [
-    "修复地图加载：底图瓦片从 OpenStreetMap（境内连接被重置）换为高德，境内可直接加载",
-    "震中不再偏移：新增 WGS84→GCJ-02 坐标转换，震中与高德底图对齐",
-    "修复启动黑屏：关闭应用备份，消除冷启动 2~5 秒黑屏",
-    "性能优化：地图标记封顶 120/200、Bitmap 缓存复用、后台线程生成，明显减少卡顿",
-    "低配优化：收紧瓦片缓存与下载线程，降低内存与 CPU 压力"
+    "补全数据源：新增四川/福建/重庆三个地方台网，列表与筛选共支持五个台网",
+    "地方台网有实时预警时显示一条记录（过滤训练报/取消报）",
+    "地图显示用户位置：蓝色定位点（geoip IP 粗定位，城市级精度，非 GPS）",
+    "新增标准时间：地图页顶部显示北京时间/日本时间，服务器校时+本地走秒，点击可校准",
+    "标准时钟独立刷新，不触发地图重组，保持流畅度"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.5"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.6"
 }
