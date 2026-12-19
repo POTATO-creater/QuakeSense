@@ -200,10 +200,14 @@ fun EarthquakeListScreen(
     }
 }
 
-/** 筛选 chip 的显示名：全部 + 五个台网，地方源用短名 */
+/** 筛选 chip 的显示名：全部 + 各个台网，地方源与全球源用短名 */
 private val FILTER_SOURCES = listOf(
     QuakeSource.CENC to "中国台网",
     QuakeSource.JMA to "日本气象厅",
+    QuakeSource.USGS to "USGS",
+    QuakeSource.EMSC to "EMSC",
+    QuakeSource.CWA to "中国台湾",
+    QuakeSource.HKO to "中国香港",
     QuakeSource.SC to "四川",
     QuakeSource.FJ to "福建",
     QuakeSource.CQ to "重庆",

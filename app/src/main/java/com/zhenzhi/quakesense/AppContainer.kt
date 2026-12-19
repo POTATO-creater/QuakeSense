@@ -11,6 +11,8 @@ import com.zhenzhi.quakesense.core.database.QuakeDatabase
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.quakePreferences
 import com.zhenzhi.quakesense.core.location.SystemLocationProvider
+import com.zhenzhi.quakesense.core.network.GlobalQuakeParser
+import com.zhenzhi.quakesense.core.network.GlobalQuakeRemoteDataSource
 import com.zhenzhi.quakesense.core.network.NetworkFactory
 import com.zhenzhi.quakesense.core.network.WolfxDtosParser
 import com.zhenzhi.quakesense.core.network.WolfxRemoteDataSource
@@ -50,10 +52,14 @@ class AppContainer(private val context: Context) {
     )
 
     private val wolfxApi = NetworkFactory.createWolfxApi(okHttpClient)
+    private val globalQuakeApi = NetworkFactory.createGlobalQuakeApi(okHttpClient)
 
     private val parser = WolfxDtosParser()
+    private val globalParser = GlobalQuakeParser()
 
     private val remoteDataSource = WolfxRemoteDataSource(wolfxApi, parser, dispatchers)
+    /** 全球/地区免费源：USGS / EMSC / CWA(ExpTech) / HKO，免鉴权 */
+    private val globalRemoteDataSource = GlobalQuakeRemoteDataSource(globalQuakeApi, globalParser, dispatchers)
 
     // ---------------- 设备能力 ----------------
     /** 安卓系统定位（GPS + 网络，无 GMS 依赖）；用 applicationContext 避免持有 Activity */
@@ -78,6 +84,7 @@ class AppContainer(private val context: Context) {
     // ---------------- 业务 ----------------
     val repository: EarthquakeRepository = EarthquakeRepository(
         remote = remoteDataSource,
+        globalRemote = globalRemoteDataSource,
         dao = database.earthquakeDao(),
         preferences = preferences,
         dispatchers = dispatchers,

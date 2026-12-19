@@ -20,8 +20,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** 用户设置的内存快照。UI 直接读它，不直接读 DataStore。 */
 data class UserSettings(
-    /** 想知道哪些台网的地震 */
-    val sources: Set<QuakeSource> = setOf(QuakeSource.CENC, QuakeSource.JMA),
+    /** 想知道哪些台网的地震（默认含一个全球源 USGS，覆盖中日之外的地震） */
+    val sources: Set<QuakeSource> = setOf(QuakeSource.CENC, QuakeSource.JMA, QuakeSource.USGS),
     /** 是否后台常驻监听 EEW */
     val eewEnabled: Boolean = false,
     /** 是否允许发通知 */
@@ -85,12 +85,13 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
 
     private fun Preferences.toSettings(): UserSettings {
         val storedSources = this[Keys.SOURCES]
+        val defaultSources = setOf(QuakeSource.CENC, QuakeSource.JMA, QuakeSource.USGS)
         val sources = if (storedSources.isNullOrEmpty()) {
-            setOf(QuakeSource.CENC, QuakeSource.JMA)
+            defaultSources
         } else {
             storedSources.mapNotNull { name ->
                 runCatching { QuakeSource.valueOf(name) }.getOrNull()
-            }.toSet().ifEmpty { setOf(QuakeSource.CENC, QuakeSource.JMA) }
+            }.toSet().ifEmpty { defaultSources }
         }
 
         return UserSettings(

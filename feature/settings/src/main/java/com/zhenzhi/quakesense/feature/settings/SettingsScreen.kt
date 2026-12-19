@@ -137,7 +137,7 @@ fun SettingsScreen(
             // ---------------- 数据源 ----------------
             SectionCard(title = "数据源", icon = QuakeIcons.Shield) {
                 Text(
-                    text = "勾选的台网会出现在地震列表与地图上。地方台网仅提供实时预警，有预警时才会显示一条记录。",
+                    text = "勾选的台网会出现在地震列表与地图上。地方台网仅提供实时预警；全球源（USGS/EMSC 等）免鉴权、覆盖中日之外地区，震度体系不同不作混算。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -500,6 +500,10 @@ private fun UpdateSection(
 private val DATA_SOURCE_OPTIONS: List<Pair<QuakeSource, String>> = listOf(
     QuakeSource.CENC to "CENC · 历史列表 · 烈度体系 · UTC+8",
     QuakeSource.JMA to "JMA · 历史列表 · 震度体系 · UTC+9",
+    QuakeSource.USGS to "USGS · 全球 M4.5+ · 免鉴权 · 每分钟更新",
+    QuakeSource.EMSC to "EMSC · 全球/欧洲 · 免鉴权 · FDSN 标准",
+    QuakeSource.CWA to "中国台湾地区 · ExpTech 转发 · 免鉴权",
+    QuakeSource.HKO to "中国香港天文台 · 全球 M6+ 速报 · 免鉴权",
     QuakeSource.SC to "四川 · 仅实时预警 · UTC+8",
     QuakeSource.FJ to "福建 · 仅实时预警 · UTC+8",
     QuakeSource.CQ to "重庆 · 仅实时预警 · UTC+8",

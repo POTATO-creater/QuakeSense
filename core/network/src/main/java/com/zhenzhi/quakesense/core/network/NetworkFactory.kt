@@ -72,4 +72,21 @@ object NetworkFactory {
             .build()
             .create(WolfxApi::class.java)
     }
+
+    /**
+     * 全球/地区免费地震源 API。
+     *
+     * 端点用 [@Url] 传完整地址，baseUrl 只放一个占位即可（Retrofit 要求非空且以 / 结尾）。
+     * 与 Wolfx 共用同一 OkHttp 连接池与转换器配置；同样返回原始 String 手动解析。
+     */
+    fun createGlobalQuakeApi(client: OkHttpClient): GlobalQuakeApi {
+        val contentType = "application/json".toMediaType()
+        return Retrofit.Builder()
+            .baseUrl("https://earthquake.usgs.gov/") // 仅为满足 Retrofit 校验；实际地址由 @Url 覆盖
+            .client(client)
+            .addConverterFactory(ScalarsConverterFactory.create())
+            .addConverterFactory(WolfxJson.asConverterFactory(contentType))
+            .build()
+            .create(GlobalQuakeApi::class.java)
+    }
 }

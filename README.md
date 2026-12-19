@@ -1,11 +1,13 @@
-# 震知 QuakeSense（v0.0.6 正式版）
+# 震知 QuakeSense（v0.0.8 正式版）
 
 [![CI](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml/badge.svg)](https://github.com/POTATO-creater/QuakeSense/actions/workflows/ci.yml)
 
 > 应用名：**震知**　包名：`com.zhenzhi.quakesense`
 
-一个 Android 端的地震信息与紧急地震速报应用。数据来自 [Wolfx Open API](https://wolfx.jp/docs/open-api)，
-转发中国地震台网（CENC）、日本气象厅（JMA）及四川/福建/重庆地方台网的官方发布。
+一个 Android 端的地震信息与紧急地震速报应用。数据来自 [Wolfx Open API](https://wolfx.jp/docs/open-api)
+（转发中国地震台网 CENC、日本气象厅 JMA 及四川/福建/重庆地方台网），
+并接入 USGS、EMSC、中国台湾地区（ExpTech）、中国香港天文台 4 个**免费免鉴权**全球源，
+覆盖中日之外的全球地震（详见 [docs/GLOBAL-QUAKES.md](docs/GLOBAL-QUAKES.md)）。
 
 > **免责声明**：本项目是个人学习作品，非官方应用。所有地震与预警信息仅供参考，
 > **紧急情况下请以当地官方机构发布的权威信息为准**。开发者不对依赖本应用所做的任何决定承担责任。
@@ -16,7 +18,7 @@
 
 | 能做到 | 说明 |
 |---|---|
-| 地震列表 | 中国地震台网 + 日本气象厅（最多各 50 条，按发震时刻倒序）；四川/福建/重庆有实时预警时也显示一条，五个台网均可在列表筛选 |
+| 地震列表 | 中国地震台网 + 日本气象厅（最多各 50 条，按发震时刻倒序）；四川/福建/重庆有实时预警时也显示一条；另接入 USGS / EMSC / 中国台湾地区 / 中国香港天文台 4 个免费全球源（免鉴权，详见 docs/GLOBAL-QUAKES.md）；九个来源均可在列表筛选 |
 | 地震详情 | 震度/烈度、震级、深度、震中坐标、发布机构、测定状态 |
 | 震中地图 | osmdroid 展示全部震中（自绘靶心标记：颜色=震度、半径=震级），点击看信息卡；可从列表顶栏或详情页进入并定位；无 API Key、瓦片可离线缓存 |
 | 用户位置 | 地图页蓝色定位点，设置页可切换「系统定位（GPS/网络，米级精度，需授权）」或「IP 粗定位（geoip.php，城市级，免权限）」；如实标注来源与精度 |
@@ -53,10 +55,13 @@ QuakeSense/
 │   │   ├── SeismicIntensity.kt  ★ 中日两套震度体系的统一模型
 │   │   ├── TimeFormats.kt       ★ UTC+8 / UTC+9 / ISO 三种时间解析
 │   │   └── Formatters.kt
-│   ├── network/                Retrofit + Wolfx API + WebSocket
-│   │   ├── WolfxApi.kt          ★ 所有接口定义（改接口先看这里）
+│   ├── network/                Retrofit + Wolfx API + 全球源 + WebSocket
+│   │   ├── WolfxApi.kt          ★ Wolfx 接口定义（改接口先看这里）
 │   │   ├── WolfxDtosParser.kt   ★ 容错解析（最重要、最易出错的文件）
 │   │   ├── WolfxRemoteDataSource.kt
+│   │   ├── GlobalQuakeApi.kt    ★ 全球源端点（USGS/EMSC/CWA/HKO，详见 docs/GLOBAL-QUAKES.md）
+│   │   ├── GlobalQuakeParser.kt ★ 全球源容错解析（4 种格式 → Earthquake）
+│   │   ├── GlobalQuakeRemoteDataSource.kt
 │   │   ├── EewSocketClient.kt   WebSocket + 指数退避重连
 │   │   └── model/Models.kt      ★ 领域模型（Earthquake / EewAlert / TsunamiStatus）
 │   ├── database/               Room + DataStore
@@ -116,7 +121,10 @@ QuakeSense/
     ├── ARCHITECTURE.md         分层设计、数据流、为什么这么分层
     ├── MAP.md                  ★ 震中地图：模块结构、坐标系、瓦片源、坑位
     ├── SEISJS.md               ★ 测站监测：模块结构、数据流、字段口径、坑位
-    ├── API-MAP.md              接口 ↔ 代码 ↔ 字段坑位 对照表
+    ├── GLOBAL-QUAKES.md        ★ 全球源：USGS/EMSC/CWA/HKO 数据流、字段口径、坑位
+    ├── EARTHQUAKE-APIS.md      候选地震 API 源调研与接入评估
+    ├── API-MAP.md              接口 ↔ 代码 ↔ 字段坑位 对照表（已接入的接口）
+    ├── EARTHQUAKE-APIS.md       ★ 候选地震 API 源清单：USGS/EMSC/ExpTech/HKO/EQSC 等调研与接入评估
     ├── RELEASE.md              发版、签名、上架完整流程
     └── CHANGELOG.md            更新日志（CI 会读它生成 update.json 的 changelog）
 ```
@@ -131,6 +139,7 @@ QuakeSense/
 |---|---|---|
 | 改依赖版本（Kotlin/Compose/Room…） | `gradle/libs.versions.toml` | 全项目编译；改完跑一次 `./gradlew assembleDebug` |
 | 加一个新的 Wolfx 接口 | `WolfxApi.kt` → `WolfxDtosParser.kt` → `WolfxRemoteDataSource.kt` | 三处都要加，否则拿不到数据；同步更新 `docs/API-MAP.md` |
+| 加/改一个全球源 | `GlobalQuakeApi.kt` → `GlobalQuakeParser.kt` → `QuakeSource` 枚举 → 设置页/筛选表（详见 `docs/GLOBAL-QUAKES.md`） | 改解析先改 `GlobalQuakeParserTest.kt` 样例；震度体系不混算 |
 | 接口字段变了 / 解析报错 | `WolfxDtosParser.kt` + `model/Models.kt` | `WolfxDtosParserTest.kt` 会红，按新结构改样例 |
 | 改震度配色 | `core/designsystem/Theme.kt` 的 `IntensityTierColors` | 全 App 震度色（列表徽标、详情、全屏告警） |
 | 改震度阈值判定逻辑 | `core/common/SeismicIntensity.kt` 的 `tierOf()` | 通知阈值、配色档位、排序；务必同步改单测 |

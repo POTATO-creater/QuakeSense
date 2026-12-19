@@ -44,6 +44,9 @@
    （WebSocket 实时观测 vs HTTP 拉取历史），它自带仓储 `SeisJsRepository`，由 `feature:station`
    直接依赖，不经过 `core:data`。这样隔离是为了不让测站的高频推送污染地震列表的数据流。
    两者仍只依赖 `core:common`，不反向依赖 network/data。详见 `docs/SEISJS.md`。
+6. **全球源仍在 `core:network`**：USGS/EMSC/CWA/HKO 与 Wolfx 同为「HTTP 拉取历史列表」，
+   输出同一个 `Earthquake` 模型，因此放在 network 模块内（新文件 `GlobalQuakeApi/Parser/RemoteDataSource`），
+   由 `data` 层按 `isGlobal` 分流合并。不新建模块，避免为同类数据多一层依赖。详见 `docs/GLOBAL-QUAKES.md`。
 
 违反规则的后果很直接：循环依赖会让 Gradle 直接报错，而反向依赖会让单测没法独立跑（比如 feature 里直接 new Retrofit，就没法注入假数据）。
 

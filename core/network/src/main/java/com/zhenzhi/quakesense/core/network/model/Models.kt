@@ -11,7 +11,16 @@ enum class QuakeSource(val displayName: String, val shortName: String) {
     SC("四川省地震局", "四川"),
     FJ("福建省地震局", "福建"),
     CQ("重庆市地震局", "重庆"),
+    // 免费免鉴权的全球/地区源（见 docs/GLOBAL-QUAKES.md）
+    USGS("美国地质调查局", "USGS"),
+    EMSC("欧洲地震中心", "EMSC"),
+    CWA("中国台湾地区气象部门", "中国台湾"),
+    HKO("中国香港天文台", "中国香港"),
     UNKNOWN("未知来源", "未知");
+
+    /** 是否为全球/地区源（Wolfx 之外的免费直连源） */
+    val isGlobal: Boolean
+        get() = this in setOf(USGS, EMSC, CWA, HKO)
 
     companion object {
         fun fromKey(key: String?): QuakeSource = when (key?.lowercase()) {
@@ -20,6 +29,10 @@ enum class QuakeSource(val displayName: String, val shortName: String) {
             "sc" -> SC
             "fj" -> FJ
             "cq" -> CQ
+            "usgs" -> USGS
+            "emsc" -> EMSC
+            "cwa" -> CWA
+            "hko" -> HKO
             else -> UNKNOWN
         }
     }

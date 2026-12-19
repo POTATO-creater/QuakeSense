@@ -65,7 +65,9 @@ class WolfxRemoteDataSource(
                             is ApiResult.Failure -> lastFailure = result
                         }
                     }
-                    QuakeSource.UNKNOWN -> continue
+                    // 全球源由 GlobalQuakeRemoteDataSource 处理，这里传进来也应安全跳过
+                    QuakeSource.UNKNOWN, QuakeSource.USGS, QuakeSource.EMSC,
+                    QuakeSource.CWA, QuakeSource.HKO -> continue
                 }
             }
 

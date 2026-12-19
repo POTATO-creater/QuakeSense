@@ -1,26 +1,19 @@
 {
-  "versionCode": 7,
-  "versionName": "0.0.7",
+  "versionCode": 8,
+  "versionName": "0.0.8",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T03:05:03Z",
+  "publishedAt": "2026-12-19T04:09:06Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.7/QuakeSense-0.0.7.apk",
-  "sha256": "8a3910fb3d42c38f6d10a9a6661690dfec3b00688d3e2559c22e80bd1e2f8195",
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.0.8/QuakeSense-0.0.8.apk",
+  "sha256": "d3a9aad45334bf732d725bf1060f050007f89e9a2f22a296fa58cb80b015e10c",
   "sizeBytes": 12427399,
   "changelog": [
-    "**测站监测**：列表页顶栏新增入口，实时展示 SeisJS 测站的震度/烈度、PGA/PGV/PGD、最大震度，点卡片看全部字段",
-    "测站数据源：WebSocket `wss://seisjs.wolfx.jp/all_seis` 一条连接收全部测站，心跳回复 ping、断线指数退避重连",
-    "测站筛选与搜索：全部 / 有震感 / 公开位置三档筛选，按名称或 UUID 搜索；JMA 震度与 CSIS 烈度分两套体系解析、分别标注",
-    "性能与省电：500ms 节流合并高频推送、按 UUID 聚合、stale 剔除；只在测站页可见时连接，离开即断",
-    "**系统定位**：新增 `core:location` 模块，用安卓原生 `LocationManager`（GPS + 网络）获取精确位置，不依赖 Google Play 服务，国内机型可用",
-    "定位方式可切换：设置页新增「地图定位」选项，可选「系统定位（GPS/网络）」或「IP 粗略定位」；默认系统定位",
-    "运行时申请定位权限：进入地图页按需弹授权，拒绝不崩；系统定位失败（超时/无 fix）自动降级 IP，权限/开关问题给出明确引导",
-    "地图状态条：如实标注蓝点是「GPS/网络精确定位（含精度半径）」还是「IP 粗略定位」，不再写死",
-    "单次定位 + 硬超时 8 秒，拿到足够精度的 fix 立刻停，适配 1GB 低端机省电",
-    "新增 `docs/SEISJS.md` 测站功能地图指引；解析器用实测 JSON 样本做单测",
-    "测站数据来自第三方志愿者观测网络，仅供参考，以官方发布为准；多数测站位置不公开，如实标注、不上地图",
-    "测站页 WebSocket 仅前台连接，不后台耗电"
+    "**全球地震源**：接入 USGS（全球 M4.5+）、EMSC（全球/欧洲）、中国台湾地区（ExpTech 转发）、中国香港天文台（全球 M6+ 速报），全部免 key、免注册",
+    "默认开启 USGS：新装用户在中日之外也能看到全球地震；四个源均可在设置页开关、列表页筛选",
+    "单源失败隔离：全球源与 Wolfx 分域拉取、合并落库，任一源失败不影响其他源显示",
+    "震度不混算：全球源的 MMI / CWA 10 级震度等按各自体系写入详情，不与中国烈度、日本震度混用",
+    "容错解析：4 种格式（GeoJSON / JSON 数组 / 单对象）用实测样本单测覆盖，脏数据不崩"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.7"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.0.8"
 }

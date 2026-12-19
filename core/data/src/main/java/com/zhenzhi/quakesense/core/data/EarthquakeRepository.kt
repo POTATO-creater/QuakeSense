@@ -13,6 +13,7 @@ import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.UserSettings
 import com.zhenzhi.quakesense.core.database.toDomain
 import com.zhenzhi.quakesense.core.database.toEntity
+import com.zhenzhi.quakesense.core.network.GlobalQuakeRemoteDataSource
 import com.zhenzhi.quakesense.core.network.WolfxRemoteDataSource
 import com.zhenzhi.quakesense.core.network.model.Earthquake
 import com.zhenzhi.quakesense.core.network.model.EewAlert
@@ -39,6 +40,8 @@ import kotlinx.coroutines.withContext
  */
 class EarthquakeRepository(
     private val remote: WolfxRemoteDataSource,
+    /** 全球/地区免费源（USGS/EMSC/CWA/HKO）。可空：部分单测只关心 Wolfx 数据 */
+    private val globalRemote: GlobalQuakeRemoteDataSource? = null,
     private val dao: EarthquakeDao,
     private val preferences: UserPreferences,
     private val dispatchers: AppDispatchers,
@@ -64,21 +67,43 @@ class EarthquakeRepository(
      */
     suspend fun refresh(force: Boolean = false): ApiResult<Int> = withContext(dispatchers.io) {
         val currentSettings = preferences.settings.first()
+        val allSources = currentSettings.sources.toList()
 
-        val result = remote.fetchEarthquakes(currentSettings.sources.toList())
-        when (result) {
-            is ApiResult.Success -> {
-                val items = result.data
+        // 按数据域分流：Wolfx 源走 original，全球/地区源走 globalRemote。
+        // 两个数据源各自内部已做「单源失败不影响其他源」，这里再合并一次。
+        val wolfxSources = allSources.filter { !it.isGlobal }
+        val globalSources = allSources.filter { it.isGlobal }
+
+        val wolfxResult: ApiResult<List<Earthquake>> = remote.fetchEarthquakes(wolfxSources)
+        val globalResult: ApiResult<List<Earthquake>> = if (globalSources.isNotEmpty() && globalRemote != null) {
+            globalRemote.fetchAll(globalSources)
+        } else {
+            ApiResult.Success(emptyList<Earthquake>())
+        }
+
+        val merged = mutableListOf<Earthquake>()
+        var anySuccess = false
+        var lastFailure: ApiResult.Failure? = null
+        for (result in listOf<ApiResult<List<Earthquake>>>(wolfxResult, globalResult)) {
+            when (result) {
+                is ApiResult.Success -> { anySuccess = true; merged += result.data }
+                is ApiResult.Failure -> lastFailure = result
+            }
+        }
+
+        when {
+            anySuccess -> {
+                val items = merged.distinctBy { it.id }
                 if (items.isNotEmpty()) {
                     dao.upsertAll(items.map { it.toEntity() })
                     // 只保留最近 N 天缓存（低端机 3 天 / 正常 7 天），避免数据库无限增长
                     dao.deleteOlderThan(deviceProfile.cacheCutoffMs)
                 }
-                AppLog.d("refresh ok, ${items.size} items")
+                AppLog.d("refresh ok, ${items.size} items (wolfx=${wolfxSources.size}, global=${globalSources.size})")
                 ApiResult.Success(items.size)
             }
-
-            is ApiResult.Failure -> result
+            lastFailure != null -> lastFailure
+            else -> ApiResult.Success(0)
         }
     }
 
@@ -98,6 +123,15 @@ class EarthquakeRepository(
                     is ApiResult.Success -> listOfNotNull(r.data)
                     is ApiResult.Failure -> return@withContext r
                 }
+            QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO -> {
+                val gr = globalRemote ?: return@withContext ApiResult.Failure(
+                    ApiError.UNKNOWN, "全球数据源未初始化",
+                )
+                when (val r = gr.fetch(source)) {
+                    is ApiResult.Success -> r.data
+                    is ApiResult.Failure -> return@withContext r
+                }
+            }
             QuakeSource.UNKNOWN -> emptyList()
         }
         dao.upsertAll(items.map { it.toEntity() })
