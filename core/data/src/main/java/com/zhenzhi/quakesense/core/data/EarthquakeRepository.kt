@@ -26,7 +26,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -57,16 +59,25 @@ class EarthquakeRepository(
     val settings: Flow<UserSettings> = preferences.settings
 
     /**
+     * 只订阅「启用源集合」（v0.1.5 性能）：
+     * 主题、滑块阈值等其它设置写入时不会触发列表/地图重新过滤与解析。
+     */
+    private val enabledSources: Flow<Set<QuakeSource>> = preferences.settings
+        .map { it.sources }
+        .distinctUntilChanged()
+
+    /**
      * 列表：始终从本地数据库读，保证首屏不空白。条数随设备分级调整。
      *
      * v0.1.3：读取时按 [UserSettings.sources] 过滤——用户在设置页关闭某源后，
      * 即使数据库里还残留该源旧缓存，也不会在主页/地图显示。
+     * v0.1.5：实体→领域解析下沉到 IO 线程，避免主线程解析上百条记录造成掉帧。
      */
     fun observeEarthquakes(limit: Int = deviceProfile.listLimit): Flow<List<Earthquake>> =
-        combine(dao.observeRecent(limit), settings) { entities, current ->
-            entities.filter { isSourceEnabled(it.source, current.sources) }
+        combine(dao.observeRecent(limit), enabledSources) { entities, enabled ->
+            entities.filter { isSourceEnabled(it.source, enabled) }
                 .map { it.toDomain() }
-        }
+        }.flowOn(dispatchers.io)
 
     /**
      * 按单个数据源读取完整列表（v0.1.3）。
@@ -76,11 +87,11 @@ class EarthquakeRepository(
      * 同样按启用源过滤：已关闭的源即使点筛选 chip 也不会显示残留数据。
      */
     fun observeBySource(source: QuakeSource, limit: Int = 50): Flow<List<Earthquake>> =
-        combine(dao.observeBySource(source.name, limit), settings) { entities, current ->
-            if (source !in current.sources) emptyList()
-            else entities.filter { isSourceEnabled(it.source, current.sources) }
+        combine(dao.observeBySource(source.name, limit), enabledSources) { entities, enabled ->
+            if (source !in enabled) emptyList()
+            else entities.filter { isSourceEnabled(it.source, enabled) }
                 .map { it.toDomain() }
-        }
+        }.flowOn(dispatchers.io)
 
     suspend fun findById(id: String): Earthquake? = withContext(dispatchers.io) {
         dao.findById(id)?.toDomain()

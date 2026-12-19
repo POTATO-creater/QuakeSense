@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -47,7 +45,6 @@ import com.zhenzhi.quakesense.core.common.TimeFormats
 import com.zhenzhi.quakesense.core.designsystem.EmptyState
 import com.zhenzhi.quakesense.core.designsystem.EmptyWaveIllustration
 import com.zhenzhi.quakesense.core.designsystem.ErrorWaveIllustration
-import com.zhenzhi.quakesense.core.designsystem.IconActionButton
 import com.zhenzhi.quakesense.core.designsystem.IntensityBadge
 import com.zhenzhi.quakesense.core.designsystem.LoadingState
 import com.zhenzhi.quakesense.core.designsystem.QuakeIcons
@@ -131,50 +128,20 @@ fun EarthquakeListScreen(
                         }
                     }
                 },
-                actions = {
-                    IconActionButton(
-                        icon = QuakeIcons.Clock,
-                        contentDescription = "历史查询",
-                        onClick = onOpenHistory,
-                    )
-                    IconActionButton(
-                        icon = QuakeIcons.Chart,
-                        contentDescription = "地震统计",
-                        onClick = onOpenStats,
-                    )
-                    IconActionButton(
-                        icon = QuakeIcons.Magnitude,
-                        contentDescription = "测站监测",
-                        onClick = onOpenStations,
-                    )
-                    IconActionButton(
-                        icon = QuakeIcons.Location,
-                        contentDescription = "震中地图",
-                        onClick = onOpenMap,
-                    )
-                    if (state.isRefreshing) {
-                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    } else {
-                        IconActionButton(
-                            icon = QuakeIcons.Refresh,
-                            contentDescription = "刷新",
-                            onClick = onRefresh,
-                        )
-                    }
-                    IconActionButton(
-                        icon = QuakeIcons.Settings,
-                        contentDescription = "设置",
-                        onClick = onOpenSettings,
-                    )
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
+            )
+        },
+        bottomBar = {
+            HomeBottomBar(
+                isRefreshing = state.isRefreshing,
+                onOpenHistory = onOpenHistory,
+                onOpenStats = onOpenStats,
+                onOpenStations = onOpenStations,
+                onOpenMap = onOpenMap,
+                onRefresh = onRefresh,
+                onOpenSettings = onOpenSettings,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,

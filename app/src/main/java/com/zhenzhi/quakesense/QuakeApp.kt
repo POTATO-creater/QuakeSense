@@ -5,6 +5,7 @@ import android.content.ComponentCallbacks2
 import com.zhenzhi.quakesense.core.common.AppLog
 import com.zhenzhi.quakesense.feature.widget.LatestQuakeWidget
 import com.zhenzhi.quakesense.feature.widget.WidgetDataHolder
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -31,10 +32,14 @@ class QuakeApp : Application() {
         // 桌面小组件：注册取数桥，数据变化后主动刷新所有小组件（v0.1.4）
         WidgetDataHolder.register(WidgetProviderAdapter(container.repository))
         container.applicationScope.launch {
-            // drop(1) 跳过首次订阅时 Room 立即发出的当前缓存，避免冷启动无谓刷新一次
-            container.repository.observeEarthquakes(limit = 3).drop(1).collect {
-                LatestQuakeWidget.refreshAll(applicationContext)
-            }
+            // drop(1) 跳过首次订阅时 Room 立即发出的当前缓存，避免冷启动无谓刷新一次；
+            // distinctUntilChanged 避免同内容重复刷新小组件（v0.1.5）
+            container.repository.observeEarthquakes(limit = 3)
+                .drop(1)
+                .distinctUntilChanged()
+                .collect {
+                    LatestQuakeWidget.refreshAll(applicationContext)
+                }
         }
     }
 

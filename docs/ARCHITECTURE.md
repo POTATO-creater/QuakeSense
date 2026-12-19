@@ -167,6 +167,27 @@ init {
 **主题色与震度色的边界**：强调色只改 primary/secondary 系列（按钮、选中态、进度条），
 震度色阶 `intensityColor()` 全 App 恒定——用户靠颜色判断危险程度，绝不能随主题变化。
 
+### 3.3 v0.1.5 界面修缮与性能优化改动地图
+
+| 文件/模块 | 改动 | 影响 / 注意 |
+|---|---|---|
+| `feature/list/HomeBottomBar.kt`（新增） | 首页底部 6 按钮一排（历史/统计/测站/地图/刷新/设置），带 navigationBarsPadding | 顶栏 actions 已移除；改入口只在 `EarthquakeListScreen` 的 bottomBar 一处 |
+| `feature/list/EarthquakeListScreen.kt` | 顶栏只留品牌+条数；Scaffold 挂 bottomBar | 需与 HomeBottomBar 回调参数保持一致 |
+| `feature/list/EarthquakeListViewModel.kt` | 筛选/距离计算 `.flowOn(Dispatchers.Default)` | 状态更新仍写 StateFlow，线程安全 |
+| `feature/settings/AppearanceSection.kt`（新增） | 外观分组抽出；深浅模式/强调色用 `FlowRow` 自动换行 | 解决窄屏紫罗兰被裁切 |
+| `feature/settings/WatchAreaSection.kt`（新增） | 关注区域分组抽出；城市搜索框 + FlowRow；默认只展示 20 个 | 搜索过滤用 `filterPresetCities` 纯函数 |
+| `feature/settings/SettingsScreen.kt` | 整页 `Column+verticalScroll` → `LazyColumn`；滑块本地草稿 + 松手写盘 | 只组合可见分组，低端机进入设置页更流畅 |
+| `core/common/WatchArea.kt` | 预设城市 19 → 86 个；新增 `filterPresetCities()` 纯函数 | 名称唯一、不可含 `\|`；坐标 WGS84 |
+| `core/data/EarthquakeRepository.kt` | 新增 `enabledSources` 源集合流；实体→领域转换 `flowOn(IO)` | 其它设置变化不再触发列表/地图重算 |
+| `app/MainActivity.kt` | 主题订阅改为 `ThemeSpec` 两字段 + `distinctUntilChanged` | 设置写入不再整树重组 |
+| `core/designsystem/Theme.kt` | ColorScheme 用 `remember(darkTheme, accentColor)` 缓存 | 减少每次重组 copy 配色 |
+| `feature/map/QuakeMapView.kt` | MapConfig 移入 `remember`；关闭瓦片横/纵重复绘制；Marker 上限 60/150 | 低端机地图 overdraw 与绘制量显著下降 |
+| `feature/map/MapViewModel.kt` | 候选上限 500 → 200 | 减少数据库读取与转换 |
+| `app/QuakeApp.kt` | 小组件刷新加 `distinctUntilChanged()` | 同内容不重复刷新 |
+
+**性能改动守住的边界**：Room 查询仍在 Room 自己的执行器上；`flowOn(IO)` 只改变下游转换所在线程；
+`distinctUntilChanged` 只比较数据内容，不会漏掉真正的数据变化。
+
 ---
 
 ## 4. 震度模型：两套体系不能混算

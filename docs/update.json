@@ -1,21 +1,21 @@
 {
-  "versionCode": 14,
-  "versionName": "0.1.4",
+  "versionCode": 15,
+  "versionName": "0.1.5",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T13:26:04Z",
+  "publishedAt": "2026-12-19T14:20:23Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.4/QuakeSense-0.1.4.apk",
-  "sha256": "5496fef68c8b3ab818f3a865e4742a4e5f4d7449e1ccd75ceca91d674b42bc8e",
-  "sizeBytes": 12561175,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.5/QuakeSense-0.1.5.apk",
+  "sha256": "a5bd3360dfcd84e550efbd1c7efbc2522027f0504ee872798deb51d6b65e9079",
+  "sizeBytes": 12577559,
   "changelog": [
-    "地震统计：基于本地缓存展示近7天频次、震级分布、来源占比、平均/最大震级",
-    "自定义主题色：4套强调色（红/蓝/绿/紫），明暗通用，震度色阶恒定",
-    "地图图例：可折叠说明颜色=震度、圆点大小=震级",
-    "桌面小组件：显示最近3条地震，点击打开应用",
-    "无障碍：列表项合并为完整朗读语义，图标按钮保持48dp触控目标",
-    "启动耗时埋点与性能/内存审查、EEW免费源调研报告",
+    "主题强调色排版修复：4 套强调色自动换行，窄屏不再裁切「紫罗兰」",
+    "首页 6 个操作按钮（历史/统计/测站/地图/刷新/设置）移到页面底部一排",
+    "性能优化：数据解析与筛选移到后台线程，设置变化不再整树重组",
+    "地图优化：关闭瓦片重复绘制，低端机 Marker 上限降到 60",
+    "设置页懒加载，滑块松手才保存，拖动不再卡顿",
+    "关注区域扩充到 86 个城市，新增城市搜索框",
     "全量单测通过"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.4"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.5"
 }

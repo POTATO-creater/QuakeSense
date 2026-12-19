@@ -1,21 +1,17 @@
 package com.zhenzhi.quakesense.feature.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
@@ -46,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -150,6 +145,15 @@ fun SettingsScreen(
     onUpdateSourceModeChange: (UpdateSourceMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // v0.1.5 性能：滑块拖动只更新本地草稿，松手（onValueChangeFinished）才写入 DataStore，
+    // 避免每拖动一帧就写盘 + 触发整页重组
+    var tierDraft by remember(settings.minNotifyTier) {
+        mutableStateOf(settings.minNotifyTier.toFloat())
+    }
+    var magnitudeDraft by remember(settings.minNotifyMagnitude) {
+        mutableStateOf(settings.minNotifyMagnitude)
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -169,13 +173,14 @@ fun SettingsScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        // v0.1.5：整页改为 LazyColumn 只组合可见区域，低端机进入设置页不再一次性组合所有分组
+        LazyColumn(
             modifier = Modifier
                 .padding(innerPadding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
+            item {
             // ---------------- 数据源 ----------------
             SectionCard(title = "数据源", icon = QuakeIcons.Shield) {
                 Text(
@@ -194,9 +199,11 @@ fun SettingsScreen(
                     )
                 }
             }
+            }
 
-            Spacer(Modifier.height(12.dp))
+            item { Spacer(Modifier.height(12.dp)) }
 
+            item {
             // ---------------- 地震预警 ----------------
             SectionCard(title = "地震预警", icon = QuakeIcons.Bell) {
                 SwitchRow(
@@ -215,14 +222,16 @@ fun SettingsScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
+                val tierValue = tierDraft.toInt().coerceIn(0, 6)
                 Text(
-                    text = "提醒阈值：${SettingsViewModel.tierLabel(settings.minNotifyTier)}",
+                    text = "提醒阈值：${SettingsViewModel.tierLabel(tierValue)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Slider(
-                    value = settings.minNotifyTier.toFloat(),
-                    onValueChange = { onTierChange(it.toInt()) },
+                    value = tierDraft,
+                    onValueChange = { tierDraft = it },
+                    onValueChangeFinished = { onTierChange(tierDraft.toInt().coerceIn(0, 6)) },
                     valueRange = 0f..6f,
                     steps = 5,
                     enabled = settings.eewEnabled && settings.notifyEnabled,
@@ -235,14 +244,15 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "最低震级：${String.format(java.util.Locale.US, "%.1f", settings.minNotifyMagnitude)}" +
-                        if (settings.minNotifyMagnitude == 0f) "（不过滤）" else " 以上",
+                    text = "最低震级：${String.format(java.util.Locale.US, "%.1f", magnitudeDraft)}" +
+                        if (magnitudeDraft == 0f) "（不过滤）" else " 以上",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Slider(
-                    value = settings.minNotifyMagnitude,
-                    onValueChange = { onMinMagnitudeChange((it * 10).toInt() / 10f) },
+                    value = magnitudeDraft,
+                    onValueChange = { magnitudeDraft = (it * 10).toInt() / 10f },
+                    onValueChangeFinished = { onMinMagnitudeChange(magnitudeDraft) },
                     valueRange = 0f..8f,
                     steps = 16,
                     enabled = settings.eewEnabled && settings.notifyEnabled,
@@ -286,129 +296,44 @@ fun SettingsScreen(
                     }
                 }
             }
-
-            Spacer(Modifier.height(12.dp))
-
-            // ---------------- 关注区域 ----------------
-            SectionCard(title = "关注区域", icon = QuakeIcons.Location) {
-                Text(
-                    text = "添加关注的城市后，地震列表可用「附近」筛选，按距离排序优先显示你关心的地震。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                if (settings.watchAreas.isEmpty()) {
-                    Text(
-                        text = "尚未添加关注区域",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    settings.watchAreas.forEach { area ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(area.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { onRemoveWatchArea(area) }) { Text("移除") }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "添加城市：",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    WatchArea.PRESET_CITIES.forEach { city ->
-                        FilterChip(
-                            selected = city in settings.watchAreas,
-                            onClick = {
-                                if (city in settings.watchAreas) onRemoveWatchArea(city) else onAddWatchArea(city)
-                            },
-                            label = { Text(city.name) },
-                        )
-                    }
-                }
             }
 
-            Spacer(Modifier.height(12.dp))
+            item { Spacer(Modifier.height(12.dp)) }
 
-            // ---------------- 数据 ----------------
-            DataSection(
-                onExportCsv = onExportCsv,
-                onExportSettings = onExportSettings,
-                onImportSettings = onImportSettings,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            // ---------------- 外观 ----------------
-            SectionCard(title = "外观", icon = QuakeIcons.Epicenter) {
-                Text(
-                    text = "深浅模式",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            item {
+                WatchAreaSection(
+                    watchAreas = settings.watchAreas,
+                    onAdd = onAddWatchArea,
+                    onRemove = onRemoveWatchArea,
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = settings.themeMode == mode,
-                            onClick = { onThemeChange(mode) },
-                            label = {
-                                Text(
-                                    when (mode) {
-                                        ThemeMode.SYSTEM -> "跟随系统"
-                                        ThemeMode.LIGHT -> "浅色"
-                                        ThemeMode.DARK -> "深色"
-                                    },
-                                )
-                            },
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    text = "主题强调色",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "只改变按钮、选中态等强调色；震度色阶全 App 恒定，不随主题变化。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AccentColor.entries.forEach { color ->
-                        FilterChip(
-                            selected = settings.accentColor == color,
-                            onClick = { onAccentColorChange(color) },
-                            leadingIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(Color(color.lightPrimary)),
-                                )
-                            },
-                            label = { Text(color.label) },
-                        )
-                    }
-                }
             }
 
-            Spacer(Modifier.height(12.dp))
+            item { Spacer(Modifier.height(12.dp)) }
 
+            item {
+                // ---------------- 数据 ----------------
+                DataSection(
+                    onExportCsv = onExportCsv,
+                    onExportSettings = onExportSettings,
+                    onImportSettings = onImportSettings,
+                )
+            }
+
+            item { Spacer(Modifier.height(12.dp)) }
+
+            item {
+                // ---------------- 外观 ----------------
+                AppearanceSection(
+                    themeMode = settings.themeMode,
+                    accentColor = settings.accentColor,
+                    onThemeChange = onThemeChange,
+                    onAccentColorChange = onAccentColorChange,
+                )
+            }
+
+            item { Spacer(Modifier.height(12.dp)) }
+
+            item {
             // ---------------- 定位 ----------------
             SectionCard(title = "地图定位", icon = QuakeIcons.Epicenter) {
                 Text(
@@ -440,52 +365,57 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
 
-            Spacer(Modifier.height(12.dp))
+            item { Spacer(Modifier.height(12.dp)) }
 
-            // ---------------- 更新 ----------------
-            UpdateSection(
-                currentVersionName = currentVersionName,
-                state = updateState,
-                updateSourceMode = settings.updateSourceMode,
-                customUpdateUrl = settings.customUpdateUrl,
-                updateProxyPrefix = settings.updateProxyPrefix,
-                onCheck = onCheckUpdate,
-                onDownload = onDownloadUpdate,
-                onSkip = onSkipUpdate,
-                onDismiss = onDismissUpdate,
-                onOpenPermission = onOpenInstallPermission,
-                onCustomUpdateUrlChange = onCustomUpdateUrlChange,
-                onUpdateProxyPrefixChange = onUpdateProxyPrefixChange,
-                onUpdateSourceModeChange = onUpdateSourceModeChange,
-                wifiOnlyDownload = settings.wifiOnlyDownload,
-                silentDownload = settings.silentDownload,
-                onWifiOnlyChange = onWifiOnlyChange,
-                onSilentDownloadChange = onSilentDownloadChange,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            // ---------------- 关于 ----------------
-            SectionCard(title = "关于", icon = QuakeIcons.Info) {
-                InfoLine("版本", currentVersionName)
-                Spacer(Modifier.height(8.dp))
-                InfoLine("数据来源", "Wolfx Open API")
-                Spacer(Modifier.height(8.dp))
-                InfoLine("项目性质", "个人学习项目 · 非官方应用")
-                Spacer(Modifier.height(4.dp))
-                TextButton(onClick = onOpenPrivacy) { Text("隐私政策") }
-                TextButton(onClick = onOpenFeedback) { Text("问题反馈") }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "本应用的预警与地震信息仅供参考，不构成任何安全保证。" +
-                        "紧急情况下请以当地官方机构发布的权威信息为准。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            item {
+                // ---------------- 更新 ----------------
+                UpdateSection(
+                    currentVersionName = currentVersionName,
+                    state = updateState,
+                    updateSourceMode = settings.updateSourceMode,
+                    customUpdateUrl = settings.customUpdateUrl,
+                    updateProxyPrefix = settings.updateProxyPrefix,
+                    onCheck = onCheckUpdate,
+                    onDownload = onDownloadUpdate,
+                    onSkip = onSkipUpdate,
+                    onDismiss = onDismissUpdate,
+                    onOpenPermission = onOpenInstallPermission,
+                    onCustomUpdateUrlChange = onCustomUpdateUrlChange,
+                    onUpdateProxyPrefixChange = onUpdateProxyPrefixChange,
+                    onUpdateSourceModeChange = onUpdateSourceModeChange,
+                    wifiOnlyDownload = settings.wifiOnlyDownload,
+                    silentDownload = settings.silentDownload,
+                    onWifiOnlyChange = onWifiOnlyChange,
+                    onSilentDownloadChange = onSilentDownloadChange,
                 )
             }
 
-            Spacer(Modifier.height(32.dp))
+            item { Spacer(Modifier.height(12.dp)) }
+
+            item {
+                // ---------------- 关于 ----------------
+                SectionCard(title = "关于", icon = QuakeIcons.Info) {
+                    InfoLine("版本", currentVersionName)
+                    Spacer(Modifier.height(8.dp))
+                    InfoLine("数据来源", "Wolfx Open API")
+                    Spacer(Modifier.height(8.dp))
+                    InfoLine("项目性质", "个人学习项目 · 非官方应用")
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(onClick = onOpenPrivacy) { Text("隐私政策") }
+                    TextButton(onClick = onOpenFeedback) { Text("问题反馈") }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "本应用的预警与地震信息仅供参考，不构成任何安全保证。" +
+                            "紧急情况下请以当地官方机构发布的权威信息为准。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            item { Spacer(Modifier.height(32.dp)) }
         }
     }
 }

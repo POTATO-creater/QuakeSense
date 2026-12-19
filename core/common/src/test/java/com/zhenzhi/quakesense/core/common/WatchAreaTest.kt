@@ -54,4 +54,27 @@ class WatchAreaTest {
         assertNotNull(d)
         assertTrue(d!! < 50.0)
     }
+
+    @Test
+    fun `预设城市不少于80个且名称唯一、坐标合法`() {
+        val cities = WatchArea.PRESET_CITIES
+        assertTrue("预设城市数量应 >= 80，实际 ${cities.size}", cities.size >= 80)
+        assertEquals(cities.size, cities.map { it.name }.toSet().size)
+        cities.forEach { c ->
+            assertTrue(c.name.isNotBlank())
+            assertTrue("${c.name} 纬度越界", c.latitude in -90.0..90.0)
+            assertTrue("${c.name} 经度越界", c.longitude in -180.0..180.0)
+            // 名称里不能有分隔符，否则序列化后无法解析回来
+            assertNotNull(parseWatchArea(c.serialize()))
+        }
+    }
+
+    @Test
+    fun `空搜索返回默认数量_关键字搜索命中城市`() {
+        val defaultList = filterPresetCities("", defaultLimit = 20)
+        assertEquals(20, defaultList.size)
+        assertTrue(filterPresetCities("成都", defaultLimit = 20).any { it.name == "成都" })
+        assertTrue(filterPresetCities("东京", defaultLimit = 20).any { it.name == "东京" })
+        assertTrue(filterPresetCities("不存在的城市", defaultLimit = 20).isEmpty())
+    }
 }

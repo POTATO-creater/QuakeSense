@@ -93,7 +93,8 @@ class MapViewModel(
     fun recalibrateClock() = clock.recalibrate()
 
     companion object {
-        private const val MAX_MARKERS = 500
+        /** v0.1.5：500 → 200，减少入库转换与地图候选数量（低端机缓存 3 天通常不足 200 条） */
+        private const val MAX_MARKERS = 200
         private const val STOP_TIMEOUT_MS = 5_000L
     }
 }

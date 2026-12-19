@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -122,8 +123,12 @@ fun QuakeSenseTheme(
     accentColor: AccentColor = AccentColor.CRIMSON,
     content: @Composable () -> Unit,
 ) {
+    // 配色对象只在明暗/强调色真正变化时重建，避免每次重组都 copy 整个 ColorScheme
+    val colorScheme = remember(darkTheme, accentColor) {
+        if (darkTheme) darkSchemeFor(accentColor) else lightSchemeFor(accentColor)
+    }
     MaterialTheme(
-        colorScheme = if (darkTheme) darkSchemeFor(accentColor) else lightSchemeFor(accentColor),
+        colorScheme = colorScheme,
         typography = QuakeTypography,
         content = content,
     )

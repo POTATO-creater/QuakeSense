@@ -8,11 +8,13 @@ import com.zhenzhi.quakesense.core.common.nearestWatchDistanceKm
 import com.zhenzhi.quakesense.core.data.EarthquakeRepository
 import com.zhenzhi.quakesense.core.network.model.Earthquake
 import com.zhenzhi.quakesense.core.network.model.QuakeSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -90,7 +92,10 @@ class EarthquakeListViewModel(
                         }
                     }
                 }
-            }.collect { (visible, distances, total) ->
+            }
+                // v0.1.5：筛选与「附近」距离计算放到 Default 线程，不占用主线程
+                .flowOn(Dispatchers.Default)
+                .collect { (visible, distances, total) ->
                 rawItems = visible
                 _uiState.update { state ->
                     state.copy(

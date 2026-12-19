@@ -43,13 +43,16 @@ internal fun QuakeMapView(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    // 必须在 new MapView 之前配置好 UA 与缓存目录，否则 osmdroid 会抛配置异常
-    MapConfig.configure(context)
-
-    val mapView = remember { MapView(context) }
+    // 必须在 new MapView 之前配置好 UA 与缓存目录，否则 osmdroid 会抛配置异常。
+    // v0.1.5：配置只做一次，之前放在组合体内每次重组都会重复写 SharedPreferences。
+    val mapView = remember {
+        MapConfig.configure(context)
+        MapView(context)
+    }
     val lastFocused = remember { mutableStateOf<String?>(null) }
     val lowRam = remember { DeviceProfile.from(context).isLowRam }
-    val maxMarkers = if (lowRam) 120 else 200
+    // 低端机收紧到 60 个（osmdroid 每帧都要遍历绘制所有 Marker），正常机 150
+    val maxMarkers = if (lowRam) 60 else 150
 
     // 生命周期对齐：页面进入组合时恢复地图，移除时暂停（省电、防止后台拉取瓦片）
     DisposableEffect(mapView) {
@@ -62,6 +65,9 @@ internal fun QuakeMapView(
         runCatching {
             mapView.setTileSource(AmapTileSource)
             mapView.setMultiTouchControls(true)
+            // v0.1.5：关闭世界地图横向/纵向重复绘制，减少 3×3 平铺瓦片带来的多余 overdraw
+            mapView.isHorizontalMapRepetitionEnabled = false
+            mapView.isVerticalMapRepetitionEnabled = false
             // 中心点也转成 GCJ-02，与底图同一坐标系
             val (clat, clon) = CoordTransform.wgs84ToGcj02(DEFAULT_LAT, DEFAULT_LON)
             mapView.controller.setZoom(DEFAULT_ZOOM)
