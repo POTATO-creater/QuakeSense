@@ -25,6 +25,7 @@ import com.zhenzhi.quakesense.core.network.model.UserLocation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -55,9 +56,31 @@ class EarthquakeRepository(
 
     val settings: Flow<UserSettings> = preferences.settings
 
-    /** 列表：始终从本地数据库读，保证首屏不空白。条数随设备分级调整 */
+    /**
+     * 列表：始终从本地数据库读，保证首屏不空白。条数随设备分级调整。
+     *
+     * v0.1.3：读取时按 [UserSettings.sources] 过滤——用户在设置页关闭某源后，
+     * 即使数据库里还残留该源旧缓存，也不会在主页/地图显示。
+     */
     fun observeEarthquakes(limit: Int = deviceProfile.listLimit): Flow<List<Earthquake>> =
-        dao.observeRecent(limit).map { entities -> entities.map { it.toDomain() } }
+        combine(dao.observeRecent(limit), settings) { entities, current ->
+            entities.filter { isSourceEnabled(it.source, current.sources) }
+                .map { it.toDomain() }
+        }
+
+    /**
+     * 按单个数据源读取完整列表（v0.1.3）。
+     *
+     * 「全部」视图受全局 limit 截断、全球源条目又多，CENC/JMA 会被挤出前 N 条；
+     * 按源筛选时绕开这个截断直接查该源，才能看到完整记录（如中国台网 50 条）。
+     * 同样按启用源过滤：已关闭的源即使点筛选 chip 也不会显示残留数据。
+     */
+    fun observeBySource(source: QuakeSource, limit: Int = 50): Flow<List<Earthquake>> =
+        combine(dao.observeBySource(source.name, limit), settings) { entities, current ->
+            if (source !in current.sources) emptyList()
+            else entities.filter { isSourceEnabled(it.source, current.sources) }
+                .map { it.toDomain() }
+        }
 
     suspend fun findById(id: String): Earthquake? = withContext(dispatchers.io) {
         dao.findById(id)?.toDomain()
@@ -111,6 +134,12 @@ class EarthquakeRepository(
                     dao.upsertAll(items.map { it.toEntity() })
                     // 只保留最近 N 天缓存（低端机 3 天 / 正常 7 天），避免数据库无限增长
                     dao.deleteOlderThan(deviceProfile.cacheCutoffMs)
+                }
+                // v0.1.3：清掉已关闭数据源的残留缓存，避免主页/地图仍显示用户不想看的源。
+                // allSources 可能为迁移后的默认集，非空；即使为空也安全（NOT IN 空集会删全部，
+                // 但 setSources 保证至少一个源，这里只是防御性地跳过）。
+                if (allSources.isNotEmpty()) {
+                    dao.deleteSourcesNotIn(allSources.map { it.name })
                 }
                 AppLog.d("refresh ok, ${items.size} items (wolfx=${wolfxSources.size}, global=${globalSources.size})")
                 ApiResult.Success(items.size)
@@ -237,6 +266,14 @@ class EarthquakeRepository(
         sb.toString()
     }
 }
+
+/**
+ * 实体里存的 source.name 字符串是否属于当前启用源（v0.1.3）。
+ * 解析失败（未知源）视为不启用、不展示——避免关闭源后残留的旧数据仍出现在主页/地图。
+ * 纯函数，便于单测。
+ */
+internal fun isSourceEnabled(stored: String, enabled: Set<QuakeSource>): Boolean =
+    runCatching { QuakeSource.valueOf(stored) }.getOrDefault(QuakeSource.UNKNOWN) in enabled
 
 /** CSV 字段转义：含逗号/引号/换行时用双引号包裹，内部引号 doubled。 */
 fun csvEscape(value: String): String {

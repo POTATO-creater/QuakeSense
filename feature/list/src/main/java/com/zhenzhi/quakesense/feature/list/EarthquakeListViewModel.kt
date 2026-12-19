@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -57,32 +58,38 @@ class EarthquakeListViewModel(
 
     init {
         viewModelScope.launch {
-            combine(
-                repository.observeEarthquakes(),
-                repository.settings,
-                _filter,
-            ) { items, settings, filter ->
-                val visible: List<Earthquake>
-                val distances: Map<String, Double>
+            // 根据筛选模式切换数据源：
+            // - BySource 走 repository.observeBySource()，直接查该源的完整记录，
+            //   绕开「全部」视图的全局 limit 截断（全球源条目多会把 CENC/JMA 挤出前 N 条，
+            //   导致按源筛选时中国台网只剩一条）；
+            // - All / Nearby 仍用 observeEarthquakes()（启用源、全局截断）。
+            // 两种模式下 totalCount 都取「全部启用源」的条数，顶栏计数口径保持一致。
+            _filter.flatMapLatest { filter ->
                 when (filter) {
-                    ListFilter.All -> {
-                        visible = items
-                        distances = emptyMap()
-                    }
-                    is ListFilter.BySource -> {
-                        visible = items.filter { it.source == filter.source }
-                        distances = emptyMap()
-                    }
-                    is ListFilter.Nearby -> {
-                        val withDist = items.mapNotNull { q ->
-                            val d = nearestWatchDistanceKm(q.latitude, q.longitude, settings.watchAreas)
-                            if (d != null && d <= filter.maxKm) q to d else null
-                        }.sortedBy { it.second }
-                        visible = withDist.map { it.first }
-                        distances = withDist.associate { it.first.id to it.second }
+                    is ListFilter.BySource -> combine(
+                        repository.observeBySource(filter.source),
+                        repository.observeEarthquakes(),
+                    ) { srcItems, allItems -> RenderResult(srcItems, emptyMap(), allItems.size) }
+
+                    else -> combine(
+                        repository.observeEarthquakes(),
+                        repository.settings,
+                    ) { items, settings ->
+                        if (filter is ListFilter.Nearby) {
+                            val withDist = items.mapNotNull { q ->
+                                val d = nearestWatchDistanceKm(q.latitude, q.longitude, settings.watchAreas)
+                                if (d != null && d <= filter.maxKm) q to d else null
+                            }.sortedBy { it.second }
+                            RenderResult(
+                                visible = withDist.map { it.first },
+                                distances = withDist.associate { it.first.id to it.second },
+                                total = items.size,
+                            )
+                        } else {
+                            RenderResult(items, emptyMap(), items.size)
+                        }
                     }
                 }
-                Triple(visible, distances, items.size)
             }.collect { (visible, distances, total) ->
                 rawItems = visible
                 _uiState.update { state ->
@@ -97,6 +104,13 @@ class EarthquakeListViewModel(
         }
         refresh(isInitial = true)
     }
+
+    /** 一次渲染所需的最小数据，供 flatMapLatest 的各分支统一输出 */
+    private data class RenderResult(
+        val visible: List<Earthquake>,
+        val distances: Map<String, Double>,
+        val total: Int,
+    )
 
     fun refresh(isInitial: Boolean = false) {
         if (_uiState.value.isRefreshing) return

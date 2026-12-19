@@ -105,6 +105,16 @@ interface EarthquakeDao {
     @Query("SELECT * FROM earthquakes ORDER BY origin_time DESC LIMIT :limit")
     fun observeRecent(limit: Int = 200): Flow<List<EarthquakeEntity>>
 
+    /**
+     * 按单个数据源读取（v0.1.3）。
+     *
+     * 为什么需要它：列表页「全部」视图只取最近 limit 条，全球源条目多，
+     * 会把 CENC/JMA 的记录挤出截断线；按源筛选时必须绕过这个全局截断，
+     * 直接查该源自己的记录，才能看到该源的完整列表（如中国台网 50 条）。
+     */
+    @Query("SELECT * FROM earthquakes WHERE source = :source ORDER BY origin_time DESC LIMIT :limit")
+    fun observeBySource(source: String, limit: Int = 50): Flow<List<EarthquakeEntity>>
+
     @Query("SELECT * FROM earthquakes WHERE id = :id")
     suspend fun findById(id: String): EarthquakeEntity?
 
@@ -117,6 +127,14 @@ interface EarthquakeDao {
 
     @Query("DELETE FROM earthquakes WHERE cached_at < :before")
     suspend fun deleteOlderThan(before: Long)
+
+    /**
+     * 删除所有不属于 [sources] 的缓存记录（v0.1.3）。
+     * 用户在设置页关闭某数据源后，其残留缓存必须清掉，否则列表/地图仍显示已关闭源的数据。
+     * 调用方保证 [sources] 非空（UserPreferences.setSources 至少保留一个源）。
+     */
+    @Query("DELETE FROM earthquakes WHERE source NOT IN (:sources)")
+    suspend fun deleteSourcesNotIn(sources: List<String>)
 
     @Query("DELETE FROM earthquakes")
     suspend fun clear()
