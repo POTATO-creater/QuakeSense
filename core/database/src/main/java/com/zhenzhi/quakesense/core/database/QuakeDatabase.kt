@@ -136,6 +136,12 @@ interface EarthquakeDao {
     @Query("DELETE FROM earthquakes WHERE source NOT IN (:sources)")
     suspend fun deleteSourcesNotIn(sources: List<String>)
 
+    /**
+     * 删除指定 id 的记录（v0.2.0 跨源去重：被合并掉的旧代表条目）。
+     */
+    @Query("DELETE FROM earthquakes WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     @Query("DELETE FROM earthquakes")
     suspend fun clear()
 }

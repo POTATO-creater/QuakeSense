@@ -136,6 +136,16 @@ class EewService : Service() {
 
         EewCenter.updateConnection(EewConnectionState.CONNECTING)
         socket.start()
+
+        // v0.2.0：订阅聚合通道的预警，与 Wolfx 通道合并进同一弹窗/去重表。
+        // Wolfx 已覆盖 jma_eew / cenc_eew / 地方台网，聚合侧跳过 JMA_EEW 避免同一事件弹两次；
+        // CEA / 省级 / 中国台湾地区 / 韩国 / ShakeAlert 等是聚合新增覆盖。
+        scope.launch {
+            com.zhenzhi.quakesense.core.data.AggregateAlertBus.eew.collect { alert ->
+                if (alert.source == QuakeSource.JMA_EEW) return@collect
+                dispatchAlert(alert)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -39,8 +39,11 @@ import com.zhenzhi.quakesense.feature.map.MapViewModel
 import com.zhenzhi.quakesense.feature.settings.PrivacyPolicyScreen
 import com.zhenzhi.quakesense.feature.settings.SettingsRoute
 import com.zhenzhi.quakesense.feature.settings.SettingsViewModel
+import com.zhenzhi.quakesense.feature.settings.SourceManagerScreen
 import com.zhenzhi.quakesense.feature.station.StationRoute
 import com.zhenzhi.quakesense.feature.station.StationViewModel
+import com.zhenzhi.quakesense.feature.tsunami.TsunamiRoute
+import com.zhenzhi.quakesense.feature.tsunami.TsunamiViewModel
 
 /**
  * 应用根 Composable —— 三个角色：
@@ -73,6 +76,9 @@ fun QuakeSenseApp(container: AppContainer) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
+            // 全局海啸预警横幅：任何页面有活跃海啸预警都可见，点击进入海啸页
+            TsunamiBanner(onClick = { navController.navigate(Route.TSUNAMI) })
+
             // 内容区占满"除底部栏以外"的高度；手势条安全区由底部栏自己处理
             Box(
                 modifier = Modifier
@@ -172,6 +178,7 @@ fun QuakeSenseApp(container: AppContainer) {
                             viewModel = vm,
                             onBack = { navController.popBackStack() },
                             onOpenPrivacy = { navController.navigate(Route.PRIVACY) },
+                            onOpenSourceManager = { navController.navigate(Route.SOURCE_MANAGER) },
                             onOpenFeedback = {
                                 runCatching {
                                     context.startActivity(
@@ -184,6 +191,38 @@ fun QuakeSenseApp(container: AppContainer) {
                                 if (enabled) EewService.start(context) else EewService.stop(context)
                             },
                         )
+                    }
+
+                    // ---------------- 数据源管理（下钻页，从设置进入） ----------------
+                    composable(Route.SOURCE_MANAGER) {
+                        val vm: SettingsViewModel = viewModel(
+                            factory = viewModelFactory {
+                                initializer {
+                                    SettingsViewModel(
+                                        preferences = container.preferences,
+                                        updateManager = container.updateManager,
+                                        currentVersionName = container.versionName,
+                                        repository = container.repository,
+                                    )
+                                }
+                            },
+                        )
+                        val settings by vm.settings.collectAsStateWithLifecycle()
+                        SourceManagerScreen(
+                            enabledSources = settings.sources,
+                            onToggleSource = vm::toggleSource,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+
+                    // ---------------- 海啸预警（下钻页，全局横幅/设置入口进入） ----------------
+                    composable(Route.TSUNAMI) {
+                        val vm: TsunamiViewModel = viewModel(
+                            factory = viewModelFactory {
+                                initializer { TsunamiViewModel(container.aggregateRepository.currentTsunami()) }
+                            },
+                        )
+                        TsunamiRoute(viewModel = vm)
                     }
 
                     // ---------------- 隐私政策（下钻页） ----------------
@@ -238,7 +277,7 @@ internal fun bottomTabForRoute(route: String?): BottomBarTab? = when {
     route.startsWith(Route.MAP) -> BottomBarTab.MAP
     route == Route.STATION -> BottomBarTab.STATION
     route == Route.TIMEMACHINE -> BottomBarTab.TIMEMACHINE
-    route == Route.SETTINGS || route == Route.PRIVACY -> BottomBarTab.SETTINGS
+    route == Route.SETTINGS || route == Route.PRIVACY || route == Route.SOURCE_MANAGER -> BottomBarTab.SETTINGS
     else -> null
 }
 
@@ -251,4 +290,6 @@ object Route {
     const val STATION = "station"
     const val PRIVACY = "privacy"
     const val TIMEMACHINE = "timemachine"
+    const val TSUNAMI = "tsunami"
+    const val SOURCE_MANAGER = "source_manager"
 }

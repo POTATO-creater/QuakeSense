@@ -1,19 +1,21 @@
 {
-  "versionCode": 17,
-  "versionName": "0.1.7",
+  "versionCode": 20,
+  "versionName": "0.2.0",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-20T03:05:19Z",
+  "publishedAt": "2026-12-20T04:44:21Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.7/QuakeSense-0.1.7.apk",
-  "sha256": "a13b2189aab2ff69c91e6a8a9abe9a04ede755c3d56c6b44d275aed14db42290",
-  "sizeBytes": 12577559,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.2.0/QuakeSense-0.2.0.apk",
+  "sha256": "9550b8f832e5196c4d869467f633fe30b1584b562f117d2dfab367a7755abfb5",
+  "sizeBytes": 12626711,
   "changelog": [
-    "底部栏改为 5 栏：首页/地图/测站/时光机/设置，固定在最下方，切页不动",
-    "取消各页面顶部返回/退出箭头，页面切换全靠点底栏（系统返回键仍可用）",
-    "「时光机」= 原历史查询，页内两个标签承载历史查询与数据统计，统计功能不丢",
-    "刷新从底栏移到首页右上角，刷新中转圈提示",
-    "更新底部栏路由单测，全量单测通过"
+    "全面接入 CAPQHT 与 WHEWS 两个免费聚合 API 的地震/预警/海啸源，50+ 源一个 WebSocket 全收",
+    "新增海啸预警页：有活跃海啸预警时任意页面顶部显示横幅，点击进入详情",
+    "新增多源管理页：按情报/预警/海啸分组，逐源开关、搜索、查看连接状态",
+    "预警弹窗扩展：CEA/省级/中国台湾地区/韩国/ShakeAlert 等源并入全屏弹窗",
+    "跨源去重：同一次地震多个台网只显示一条，详情择优保留来源",
+    "省流量省电：2 条长连+30s 心跳+指数退避替代轮询；WHEWS 主备站自动切换",
+    "全量单测通过"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.7"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.2.0"
 }

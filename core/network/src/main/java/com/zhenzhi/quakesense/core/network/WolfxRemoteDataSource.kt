@@ -83,10 +83,9 @@ class WolfxRemoteDataSource(
                 is ApiResult.Success -> ApiResult.Success(listOfNotNull(r.data))
                 is ApiResult.Failure -> r
             }
-        // 全球源由 GlobalQuakeRemoteDataSource 处理，这里安全跳过
-        QuakeSource.UNKNOWN, QuakeSource.USGS, QuakeSource.EMSC,
-        QuakeSource.CWA, QuakeSource.HKO, QuakeSource.GEONET, QuakeSource.BMKG ->
-            ApiResult.Success(emptyList())
+        // 全球源由 GlobalQuakeRemoteDataSource 处理；v0.2.0 聚合源由聚合 WS 通道处理，
+        // 这里统一跳过（避免逐源对接上游）。
+        else -> ApiResult.Success(emptyList())
     }
 
     suspend fun fetchChinaEew(source: QuakeSource = QuakeSource.CENC): ApiResult<EewAlert?> =

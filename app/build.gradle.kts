@@ -146,6 +146,7 @@ dependencies {
     implementation(project(":feature:map"))
     implementation(project(":feature:station"))
     implementation(project(":feature:widget"))
+    implementation(project(":feature:tsunami"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

@@ -63,6 +63,7 @@ fun SettingsRoute(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenSourceManager: () -> Unit,
     onOpenFeedback: () -> Unit,
     onEewToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -76,6 +77,7 @@ fun SettingsRoute(
         currentVersionName = viewModel.currentVersionName,
         onBack = onBack,
         onOpenPrivacy = onOpenPrivacy,
+        onOpenSourceManager = onOpenSourceManager,
         onOpenFeedback = onOpenFeedback,
         onToggleSource = viewModel::toggleSource,
         onEewToggle = { enabled ->
@@ -117,6 +119,7 @@ fun SettingsScreen(
     currentVersionName: String,
     onBack: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenSourceManager: () -> Unit,
     onOpenFeedback: () -> Unit,
     onToggleSource: (QuakeSource, Boolean) -> Unit,
     onEewToggle: (Boolean) -> Unit,
@@ -174,22 +177,16 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
             item {
-            // ---------------- 数据源 ----------------
+            // ---------------- 数据源（v0.2.0：入口进入独立管理页，覆盖全部 50+ 源） ----------------
             SectionCard(title = "数据源", icon = QuakeIcons.Shield) {
                 Text(
-                    text = "勾选的台网会出现在地震列表与地图上。地方台网仅提供实时预警；全球源（USGS/EMSC 等）免鉴权、覆盖中日之外地区，震度体系不同不作混算。",
+                    text = "已开启 ${settings.sources.size} / ${QuakeSource.entries.size} 个数据源。情报源进列表与地图，预警源进全屏弹窗，海啸源进海啸页；多源同震自动去重。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                DATA_SOURCE_OPTIONS.forEachIndexed { index, (source, subtitle) ->
-                    if (index > 0) Spacer(Modifier.height(10.dp))
-                    SwitchRow(
-                        title = source.displayName,
-                        subtitle = subtitle,
-                        checked = source in settings.sources,
-                        onCheckedChange = { onToggleSource(source, it) },
-                    )
+                androidx.compose.material3.Button(onClick = onOpenSourceManager) {
+                    Text("管理数据源（逐源开关 / 连接状态 / 搜索）")
                 }
             }
             }
@@ -667,21 +664,6 @@ private fun UpdateSection(
             }
         }
     }
-
-/** 数据源开关的文案表：标题取 QuakeSource.displayName，副标题说明体系与能力 */
-private val DATA_SOURCE_OPTIONS: List<Pair<QuakeSource, String>> = listOf(
-    QuakeSource.CENC to "CENC · 历史列表 · 烈度体系 · UTC+8",
-    QuakeSource.JMA to "JMA · 历史列表 · 震度体系 · UTC+9",
-    QuakeSource.USGS to "USGS · 全球 M4.5+ · 免鉴权 · 每分钟更新",
-    QuakeSource.EMSC to "EMSC · 全球/欧洲 · 免鉴权 · FDSN 标准",
-    QuakeSource.CWA to "中国台湾地区 · ExpTech 转发 · 免鉴权",
-    QuakeSource.HKO to "中国香港天文台 · 全球 M6+ 速报 · 免鉴权",
-    QuakeSource.GEONET to "新西兰 GeoNet · MMI 震度 · 免鉴权",
-    QuakeSource.BMKG to "印尼 BMKG · 有感地震 · 免鉴权",
-    QuakeSource.SC to "四川 · 仅实时预警 · UTC+8",
-    QuakeSource.FJ to "福建 · 仅实时预警 · UTC+8",
-    QuakeSource.CQ to "重庆 · 仅实时预警 · UTC+8",
-)
 
 @Composable
 private fun SwitchRow(

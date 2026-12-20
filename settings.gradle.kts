@@ -45,3 +45,4 @@ include(":feature:settings")   // 设置
 include(":feature:map")        // 震中地图（osmdroid，开源无 Key）
 include(":feature:station")    // 测站监测（SeisJS 实时观测数据）
 include(":feature:widget")     // 桌面小组件（最近地震，v0.1.4）
+include(":feature:tsunami")    // 海啸预警页（v0.2.0，聚合海啸源）

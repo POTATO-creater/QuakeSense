@@ -29,6 +29,10 @@ class QuakeApp : Application() {
         container = AppContainer(this)
         StartupTracer.mark("containerReady")
 
+        // v0.2.0 聚合源：CAPQHT + WHEWS 两条长连接收全部地震/预警/海啸源，
+        // 随进程常驻（两条 WS + 30s 心跳远比逐源 HTTP 轮询省电）。
+        container.aggregateRepository.start()
+
         // 桌面小组件：注册取数桥，数据变化后主动刷新所有小组件（v0.1.4）
         WidgetDataHolder.register(WidgetProviderAdapter(container.repository))
         container.applicationScope.launch {

@@ -214,6 +214,29 @@ init {
 
 **退出按钮边界**：系统返回键（Android Back）始终可用，用于退出详情页/隐私政策等下钻页；界面上不再有显式返回箭头。
 
+### 3.6 v0.2.0 全源接入改动地图
+
+| 文件/模块 | 改动 | 影响 / 注意 |
+|---|---|---|
+| `core/network/model/Models.kt` | `QuakeSource` 从 11 扩到 50+，新增 `SourceCategory`(INFO/EEW/TSUNAMI)、`defaultEnabled`、`aggregateOnly`；新增 `TsunamiAlert`/`TsunamiAreaInfo` 模型 | 扩展枚举后两个穷举 `when`（WolfxRemoteDataSource / EarthquakeRepository.refreshSource）已改 `else` 兜底 |
+| `core/network/AggregateParser.kt`（新增） | 两个 API 的帧/快照统一解析成领域模型；繁简海啸等级归一；时间兼容毫秒戳/斜杠/ISO/空格格式 | 纯函数，用两个 API 实测真实帧单测覆盖 |
+| `core/network/AggregateSocketClient.kt`（新增） | 通用 WS 客户端：单连接、30s 心跳、指数退避、可选重连动态 endpoint（主备站切换） | 关闭码 4403/1008 拉长退避防爆 IP |
+| `core/network/AggregateRemoteDataSource.kt`（新增） | 组装 CAPQHT + WHEWS 两条 WS，暴露 events/连接状态 Flow；WHEWS 连续失败 3 次切备用站；启动快照 `/v3/all` | 两条长连收全部源 |
+| `core/data/EarthquakeDeduplicator.kt`（新增） | 跨源去重纯函数：时空聚类 + 择优代表 + 返回被合并 id | 距用 Haversine(asin)，时间窗/距离/震级差可调 |
+| `core/data/AggregateAlertBus.kt`（新增） | core 层单例总线：EEW/海啸事件 + 连接状态，解耦生产者(core:data)与消费者(feature) | 类似 EewCenter，主进程单例 |
+| `core/data/AggregateRepository.kt`（新增） | 订阅聚合帧：情报攒批落库(去重)、EEW 发总线+落库、海啸发总线；启动拉快照；设置变化同步启用源 | 批量写库减少重组 |
+| `core/database/UserPreferences.kt` | DEFAULT_SOURCES 增补聚合源；新增 v0.2.0 一次性迁移 `migrateNewSourcesOnceV020` | 老用户升级自动开启核心情报/预警/海啸源，可关 |
+| `core/database/QuakeDatabase.kt` | DAO 加 `deleteByIds`（去重删旧代表） | 表结构未变，无需迁移版本 |
+| `feature/tsunami/`（新增模块） | 海啸预警页：ViewModel 订阅总线、按 eventId 覆盖、级别配色卡片、空状态 | 模块地图 + settings.gradle + app 依赖已登记 |
+| `app/TsunamiBanner.kt`（新增） | 全局海啸横幅，活跃预警时任意页可见，点击进入海啸页 | 挂在 QuakeSenseApp 顶部 |
+| `feature/settings/SourceManagerScreen.kt`（新增） | 多源管理页：分类分组、搜索、逐源开关、连接状态 | 设置页数据源区块改为入口按钮 |
+| `feature/eew/EewService.kt` | 订阅 AggregateAlertBus.eew 并入弹窗；跳过 JMA_EEW 避免与 Wolfx 通道重复 | 沿用现有去重表/阈值/免打扰 |
+| `app/AppContainer.kt` / `QuakeApp.kt` | 组装并启动聚合仓储（随进程常驻） | 两条 WS + 30s 心跳，远比逐源轮询省电 |
+| `app/QuakeMonitorApp.kt` | 加 TSUNAMI / SOURCE_MANAGER 路由；bottomTabForRoute 映射 SOURCE_MANAGER→设置 | 底栏仍 5 栏不变 |
+
+**数据源边界**：情报源进列表/地图/详情/统计，预警源进全屏弹窗，海啸源进海啸页，三者靠 `SourceCategory` 分流，互不串扰。
+两个 API 的字段/时间/等级差异全部在 `AggregateParser` 内归一，上层只见统一领域模型。
+
 ---
 
 ## 4. 震度模型：两套体系不能混算

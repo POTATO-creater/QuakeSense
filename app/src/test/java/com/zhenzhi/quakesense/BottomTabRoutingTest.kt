@@ -31,6 +31,12 @@ class BottomTabRoutingTest {
     fun `带查询参数的地图路由与设置子页也能正确高亮`() {
         assertEquals(BottomBarTab.MAP, bottomTabForRoute("${Route.MAP}?focus={focus}"))
         assertEquals(BottomBarTab.SETTINGS, bottomTabForRoute(Route.PRIVACY))
+        assertEquals(BottomBarTab.SETTINGS, bottomTabForRoute(Route.SOURCE_MANAGER))
+    }
+
+    @Test
+    fun `海啸页作为下钻页不高亮一级tab`() {
+        assertNull(bottomTabForRoute(Route.TSUNAMI))
     }
 
     @Test

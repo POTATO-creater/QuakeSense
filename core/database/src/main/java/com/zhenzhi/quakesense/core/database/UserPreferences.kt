@@ -58,7 +58,35 @@ val DEFAULT_SOURCES: Set<QuakeSource> = setOf(
     QuakeSource.CENC, QuakeSource.JMA,
     QuakeSource.USGS, QuakeSource.EMSC, QuakeSource.CWA, QuakeSource.HKO,
     QuakeSource.GEONET, QuakeSource.BMKG,
+    // v0.2.0 聚合情报源：覆盖面广的几家默认开启；预警/海啸源由独立迁移补开（见下）
+    QuakeSource.GFZ, QuakeSource.INGV, QuakeSource.AFAD, QuakeSource.PHIVOLCS,
+    QuakeSource.JMA_REPORT,
 )
+
+/**
+ * v0.2.0 一次性补齐的新增源（相对 v0.1.7）：
+ *  - 全覆盖聚合情报源（默认开启的那批）
+ *  - 预警源 + 海啸源（也默认开启，走独立通道，不会混进地震列表）
+ * 用户可在多源管理页逐个关闭。
+ */
+private val SOURCES_ADDED_V020: Set<QuakeSource> = setOf(
+    QuakeSource.GFZ, QuakeSource.INGV, QuakeSource.AFAD, QuakeSource.PHIVOLCS,
+    QuakeSource.JMA_REPORT,
+    QuakeSource.CEA, QuakeSource.CEA_PR, QuakeSource.CWA_EEW, QuakeSource.JMA_EEW,
+    QuakeSource.JMA_TSUNAMI, QuakeSource.NOAA_TSUNAMI, QuakeSource.NMEFC_TSUNAMI,
+)
+
+/** v0.2.0 迁移合并规则（纯函数）：存量源与新增源取并集，保留用户原有选择。 */
+internal fun mergeSourcesForMigrationV020(stored: Set<String>?): Set<QuakeSource> {
+    val existing = if (stored.isNullOrEmpty()) {
+        DEFAULT_SOURCES
+    } else {
+        stored.mapNotNull { name ->
+            runCatching { QuakeSource.valueOf(name) }.getOrNull()
+        }.toSet().ifEmpty { DEFAULT_SOURCES }
+    }
+    return existing + SOURCES_ADDED_V020
+}
 
 /** v0.0.8 一次性补齐的全球源（相对 v0.0.7 及之前新增） */
 private val GLOBAL_SOURCES_V008: Set<QuakeSource> = setOf(
@@ -222,6 +250,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val SOURCES_MIGRATED_V008 = booleanPreferencesKey("sources_migrated_v008")
         /** v0.1.2 一次性迁移标记：是否已把 GeoNet/BMKG 并入存量用户选择 */
         val SOURCES_MIGRATED_V012 = booleanPreferencesKey("sources_migrated_v012")
+        /** v0.2.0 一次性迁移标记：是否已把聚合情报/预警/海啸源并入存量用户选择 */
+        val SOURCES_MIGRATED_V020 = booleanPreferencesKey("sources_migrated_v020")
     }
 
     val settings: Flow<UserSettings> = dataStore.data
@@ -301,12 +331,26 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         prefs[Keys.SOURCES_MIGRATED_V012] = true
     }
 
+    /**
+     * v0.2.0 一次性迁移：把聚合情报/预警/海啸源并入存量用户选择。
+     * 与历史迁移独立标记，老用户升级后这些源默认打开，之后可自由关闭。
+     * 幂等：重复调用安全。
+     */
+    suspend fun migrateNewSourcesOnceV020() = edit { prefs ->
+        if (prefs[Keys.SOURCES_MIGRATED_V020] == true) return@edit
+        val merged = mergeSourcesForMigrationV020(prefs[Keys.SOURCES])
+        prefs[Keys.SOURCES] = merged.map { it.name }.toSet()
+        prefs[Keys.SOURCES_MIGRATED_V020] = true
+    }
+
     suspend fun setSources(sources: Set<QuakeSource>) = edit { prefs ->
         // 至少保留一个数据源，否则列表永远是空的
         val safe = sources.ifEmpty { setOf(QuakeSource.CENC) }
         prefs[Keys.SOURCES] = safe.map { it.name }.toSet()
         // 用户主动改过 choice，视为已完成迁移，避免下次又把源加回来
         prefs[Keys.SOURCES_MIGRATED_V008] = true
+        prefs[Keys.SOURCES_MIGRATED_V012] = true
+        prefs[Keys.SOURCES_MIGRATED_V020] = true
     }
 
     suspend fun setEewEnabled(enabled: Boolean) = edit { it[Keys.EEW_ENABLED] = enabled }

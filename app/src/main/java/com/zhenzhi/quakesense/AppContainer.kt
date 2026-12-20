@@ -6,11 +6,13 @@ import androidx.room.Room
 import com.zhenzhi.quakesense.core.common.AppDispatchers
 import com.zhenzhi.quakesense.core.common.DefaultAppDispatchers
 import com.zhenzhi.quakesense.core.common.DeviceProfile
+import com.zhenzhi.quakesense.core.data.AggregateRepository
 import com.zhenzhi.quakesense.core.data.EarthquakeRepository
 import com.zhenzhi.quakesense.core.database.QuakeDatabase
 import com.zhenzhi.quakesense.core.database.UserPreferences
 import com.zhenzhi.quakesense.core.database.quakePreferences
 import com.zhenzhi.quakesense.core.location.SystemLocationProvider
+import com.zhenzhi.quakesense.core.network.AggregateRemoteDataSource
 import com.zhenzhi.quakesense.core.network.GlobalQuakeParser
 import com.zhenzhi.quakesense.core.network.GlobalQuakeRemoteDataSource
 import com.zhenzhi.quakesense.core.network.NetworkFactory
@@ -90,6 +92,16 @@ class AppContainer(private val context: Context) {
         dispatchers = dispatchers,
         deviceProfile = deviceProfile,
         systemLocation = systemLocationProvider,
+    )
+
+    // ---------------- 聚合源（v0.2.0：CAPQHT + WHEWS 两条 WS 收全部源） ----------------
+    val aggregateRemote = AggregateRemoteDataSource(okHttpClient, applicationScope, dispatchers)
+    val aggregateRepository = AggregateRepository(
+        remote = aggregateRemote,
+        dao = database.earthquakeDao(),
+        preferences = preferences,
+        scope = applicationScope,
+        dispatchers = dispatchers,
     )
 
     // ---------------- 更新 ----------------

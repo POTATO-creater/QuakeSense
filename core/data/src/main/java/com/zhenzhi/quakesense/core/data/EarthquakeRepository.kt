@@ -107,6 +107,8 @@ class EarthquakeRepository(
         preferences.migrateGlobalSourcesOnce()
         // v0.1.2 一次性迁移：老用户升级后把 GeoNet/BMKG 并入选择（幂等、只执行一次）
         preferences.migrateNewSourcesOnceV012()
+        // v0.2.0 一次性迁移：老用户升级后把聚合情报/预警/海啸源并入选择
+        preferences.migrateNewSourcesOnceV020()
         val currentSettings = preferences.settings.first()
         val allSources = currentSettings.sources.toList()
 
@@ -186,7 +188,8 @@ class EarthquakeRepository(
                     is ApiResult.Failure -> return@withContext r
                 }
             }
-            QuakeSource.UNKNOWN -> emptyList()
+            // v0.2.0 聚合源走聚合 WS 通道，没有独立 HTTP 拉取实现；此处安全跳过
+            else -> emptyList()
         }
         dao.upsertAll(items.map { it.toEntity() })
         ApiResult.Success(items.size)
