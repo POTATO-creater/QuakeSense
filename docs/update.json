@@ -1,21 +1,19 @@
 {
-  "versionCode": 20,
-  "versionName": "0.2.0",
+  "versionCode": 21,
+  "versionName": "0.2.1",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-20T04:44:21Z",
+  "publishedAt": "2026-12-20T05:21:20Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.2.0/QuakeSense-0.2.0.apk",
-  "sha256": "9550b8f832e5196c4d869467f633fe30b1584b562f117d2dfab367a7755abfb5",
-  "sizeBytes": 12626711,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.2.1/QuakeSense-0.2.1.apk",
+  "sha256": "f9570675a7d10b840a019eb5d487b2ba57624854ad7cd6655f0a1b9a7f58cc97",
+  "sizeBytes": 12876627,
   "changelog": [
-    "全面接入 CAPQHT 与 WHEWS 两个免费聚合 API 的地震/预警/海啸源，50+ 源一个 WebSocket 全收",
-    "新增海啸预警页：有活跃海啸预警时任意页面顶部显示横幅，点击进入详情",
-    "新增多源管理页：按情报/预警/海啸分组，逐源开关、搜索、查看连接状态",
-    "预警弹窗扩展：CEA/省级/中国台湾地区/韩国/ShakeAlert 等源并入全屏弹窗",
-    "跨源去重：同一次地震多个台网只显示一条，详情择优保留来源",
-    "省流量省电：2 条长连+30s 心跳+指数退避替代轮询；WHEWS 主备站自动切换",
-    "全量单测通过"
+    "加入真实预警音频：日本紧急地震速报（约13秒）与紧急警报（约6秒）随包内置，离线可用、静音下也响",
+    "设置页新增音效类型选择：日本预警音（默认）/紧急警报音/内置蜂鸣/系统警报音/关闭",
+    "设置页新增震动节奏选择：短震/长震/SOS，可与音效同时开启",
+    "新增模拟预警按钮：用演示数据预览全屏弹窗、音效与震动，不上报、不写历史",
+    "真实预警弹窗时同步播放音效与震动，与模拟按钮共用效果引擎"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.2.0"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.2.1"
 }
