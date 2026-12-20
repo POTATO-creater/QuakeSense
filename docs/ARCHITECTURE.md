@@ -200,6 +200,20 @@ init {
 **底部栏边界**：底部栏只负责展示与回调，不认识导航与业务；所有导航、刷新动作在 `QuakeSenseApp` 的 `onTabClick` 一处分发。
 页面自己的 Scaffold 不再放任何 bottomBar。
 
+### 3.5 v0.1.7 底部 5 栏与取消退出按钮改动地图
+
+| 文件/模块 | 改动 | 影响 / 注意 |
+|---|---|---|
+| `core/designsystem/AppBottomBar.kt` | 6 项改 5 项：首页/地图/测站/时光机/设置；去掉刷新项 | `BottomBarTab` 枚举顺序即底栏顺序，改顺序只动这里 |
+| `core/designsystem/QuakeIcons.kt` | 新增 `Home`（房子）和 `TimeMachine`（时钟+回转箭头）图标 | 自绘 ImageVector，无图片资源 |
+| `app/QuakeMonitorApp.kt` | 移除 HISTORY/STATS 独立路由，新增 `Route.TIMEMACHINE`；`bottomTabForRoute` 映射 5 栏；`navigateToTopLevel` 回首页用 popBackStack | 详情/隐私下钻页不在底栏，系统返回键可退出 |
+| `app/TimeMachineRoute.kt`（新增） | 时光机容器：TopAppBar + SecondaryTabRow（历史查询/数据统计），内嵌 HistoryRoute/StatsRoute | 两个子页用 `embedded=true` 隐藏自己的顶栏，避免双层顶栏 |
+| `feature/history/HistoryScreen.kt` / `feature/stats/StatsScreen.kt` | 加 `embedded` 参数；移除顶栏返回箭头 | 独立运行时仍显示自己的顶栏 |
+| `feature/{map,station,settings,detail}/`、`feature/settings/PrivacyPolicyScreen.kt` | 移除 TopAppBar 的 navigationIcon 返回箭头 | 页面切换靠底栏；详情页空状态"返回"是容错按钮，保留 |
+| `feature/list/EarthquakeListScreen.kt` | 顶栏加刷新 IconButton（转圈态），刷新从底栏移来 | 刷新逻辑仍走 `viewModel.refresh()` |
+
+**退出按钮边界**：系统返回键（Android Back）始终可用，用于退出详情页/隐私政策等下钻页；界面上不再有显式返回箭头。
+
 ---
 
 ## 4. 震度模型：两套体系不能混算

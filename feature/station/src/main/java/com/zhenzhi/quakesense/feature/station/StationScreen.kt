@@ -120,11 +120,6 @@ internal fun StationScreen(
                         )
                     }
                 },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(QuakeIcons.ArrowBack, contentDescription = "返回")
-                    }
-                },
                 actions = {
                     if (connection == StationConnection.RECONNECTING || connection == StationConnection.FAILED) {
                         IconActionButton(icon = QuakeIcons.Refresh, contentDescription = "重新连接", onClick = onRetry)

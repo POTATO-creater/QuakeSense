@@ -156,6 +156,41 @@ object QuakeIcons {
         }
     }
 
+    /** 首页：简笔房子（屋顶 + 房身 + 门） */
+    val Home: ImageVector by lazy {
+        quakeIcon("QuakeHome") {
+            stroke(1.9f) {
+                moveTo(3.4f, 10.8f)
+                lineTo(12f, 3.8f)
+                lineTo(20.6f, 10.8f)
+                moveTo(5.8f, 9.6f)
+                lineTo(5.8f, 20.2f)
+                lineTo(18.2f, 20.2f)
+                lineTo(18.2f, 9.6f)
+                moveTo(9.8f, 20.2f)
+                lineTo(9.8f, 14.2f)
+                lineTo(14.2f, 14.2f)
+                lineTo(14.2f, 20.2f)
+            }
+        }
+    }
+
+    /** 时光机：时钟外圈 + 逆时针回转箭头，表示"回到过去查地震" */
+    val TimeMachine: ImageVector by lazy {
+        quakeIcon("QuakeTimeMachine") {
+            stroke(1.8f) {
+                arc(12f, 12f, 7.4f, 50f, 300f)
+                moveTo(12f, 7.4f)
+                lineTo(12f, 12.2f)
+                lineTo(15.6f, 14.4f)
+                // 回转箭头尖（左上）
+                moveTo(8.9f, 4.9f)
+                lineTo(5.2f, 6.4f)
+                lineTo(6.3f, 10.1f)
+            }
+        }
+    }
+
     /** 时间 */
     val Clock: ImageVector by lazy {
         quakeIcon("QuakeClock") {

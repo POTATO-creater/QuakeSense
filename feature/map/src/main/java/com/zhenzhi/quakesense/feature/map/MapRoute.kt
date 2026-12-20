@@ -168,13 +168,6 @@ internal fun MapScreen(
                         )
                     }
                 },
-                navigationIcon = {
-                    IconActionButton(
-                        icon = QuakeIcons.ArrowBack,
-                        contentDescription = "返回",
-                        onClick = onBack,
-                    )
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),

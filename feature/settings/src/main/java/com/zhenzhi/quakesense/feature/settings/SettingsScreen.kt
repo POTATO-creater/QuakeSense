@@ -160,13 +160,6 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("设置", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconActionButton(
-                        icon = QuakeIcons.ArrowBack,
-                        contentDescription = "返回",
-                        onClick = onBack,
-                    )
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),

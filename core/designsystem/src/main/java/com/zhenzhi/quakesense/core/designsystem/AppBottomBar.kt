@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,34 +27,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * 全局底部操作栏的 6 个入口（v0.1.6）。
+ * 全局底部操作栏的 5 个入口（v0.1.7）。
  *
- * 之前 v0.1.5 只挂在首页 Scaffold 的 bottomBar 上，切到历史/统计/测站/地图/设置后这条栏就消失了。
- * 现在它属于整个导航宿主（QuakeSenseApp），所有页面共用同一条栏，页面切换时栏本身不重建、不位移。
+ * 5 栏固定：首页 / 地图 / 测站 / 时光机 / 设置。
+ * 页面切换完全靠点这一栏，所以取消了各页面顶部的返回/退出箭头。
+ * 底部栏挂在导航宿主（QuakeSenseApp）上，所有页面共用同一条，切页时不动、不重建。
  */
 enum class BottomBarTab(val label: String) {
-    HISTORY("历史"),
-    STATS("统计"),
-    STATION("测站"),
+    HOME("首页"),
     MAP("地图"),
-    REFRESH("刷新"),
+    STATION("测站"),
+    TIMEMACHINE("时光机"),
     SETTINGS("设置"),
 }
 
 /**
- * 全局底部栏（v0.1.6 从 feature:list 的 HomeBottomBar 提升而来）。
+ * 全局底部栏：一排 5 个等宽按钮，高度 62dp 满足触控目标要求，
+ * 通过 [navigationBarsPadding] 避开系统手势条。当前页面的图标和文字以主题强调色高亮。
  *
- * 一排 6 个等宽按钮（历史 / 统计 / 测站 / 地图 / 刷新 / 设置），
- * 高度 62dp 满足触控目标要求，并通过 [navigationBarsPadding] 避开系统手势条。
- * 当前所在的页面会以主题强调色高亮，让用户知道自己在哪一页。
- *
- * @param selectedTab 当前高亮的一级页面；在首页/详情页等非一级页面时为 null
- * @param isRefreshing 列表是否正在刷新（刷新按钮显示转圈）
+ * @param selectedTab 当前高亮的一级页面；详情页等非一级页面时为 null
  */
 @Composable
 fun AppBottomBar(
     selectedTab: BottomBarTab?,
-    isRefreshing: Boolean,
     onTabClick: (BottomBarTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -80,7 +74,6 @@ fun AppBottomBar(
                         icon = tab.icon(),
                         label = tab.label,
                         selected = tab == selectedTab,
-                        loading = tab == BottomBarTab.REFRESH && isRefreshing,
                         onClick = { onTabClick(tab) },
                         modifier = Modifier.weight(1f),
                     )
@@ -91,11 +84,10 @@ fun AppBottomBar(
 }
 
 private fun BottomBarTab.icon(): ImageVector = when (this) {
-    BottomBarTab.HISTORY -> QuakeIcons.Clock
-    BottomBarTab.STATS -> QuakeIcons.Chart
-    BottomBarTab.STATION -> QuakeIcons.Magnitude
+    BottomBarTab.HOME -> QuakeIcons.Home
     BottomBarTab.MAP -> QuakeIcons.Location
-    BottomBarTab.REFRESH -> QuakeIcons.Refresh
+    BottomBarTab.STATION -> QuakeIcons.Magnitude
+    BottomBarTab.TIMEMACHINE -> QuakeIcons.TimeMachine
     BottomBarTab.SETTINGS -> QuakeIcons.Settings
 }
 
@@ -104,7 +96,6 @@ private fun BottomActionItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
-    loading: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -116,26 +107,18 @@ private fun BottomActionItem(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            // 让 TalkBack 读出“已选中”状态
+            // 让 TalkBack 读出"已选中"状态
             .semantics { this.selected = selected }
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (loading) {
-            CircularProgressIndicator(
-                strokeWidth = 2.dp,
-                color = tint,
-                modifier = Modifier.size(20.dp),
-            )
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp),
+        )
         Spacer(Modifier.height(3.dp))
         Text(
             text = label,

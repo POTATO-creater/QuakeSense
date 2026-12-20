@@ -40,7 +40,6 @@ import com.zhenzhi.quakesense.core.common.Formatters
 import com.zhenzhi.quakesense.core.common.TimeFormats
 import com.zhenzhi.quakesense.core.designsystem.EmptyState
 import com.zhenzhi.quakesense.core.designsystem.EmptyWaveIllustration
-import com.zhenzhi.quakesense.core.designsystem.IconActionButton
 import com.zhenzhi.quakesense.core.designsystem.IntensityBadge
 import com.zhenzhi.quakesense.core.designsystem.PrimaryButton
 import com.zhenzhi.quakesense.core.designsystem.QuakeIcons
@@ -51,13 +50,12 @@ import com.zhenzhi.quakesense.core.network.model.Earthquake
 @Composable
 fun HistoryRoute(
     viewModel: HistoryViewModel,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryScreen(
         state = state,
-        onBack = onBack,
         onStartChange = viewModel::onStartChange,
         onEndChange = viewModel::onEndChange,
         onMinMagnitudeChange = viewModel::onMinMagnitudeChange,
@@ -65,6 +63,7 @@ fun HistoryRoute(
         onSearch = viewModel::search,
         onDismissError = viewModel::dismissError,
         modifier = modifier,
+        embedded = embedded,
     )
 }
 
@@ -72,7 +71,6 @@ fun HistoryRoute(
 @Composable
 fun HistoryScreen(
     state: HistoryUiState,
-    onBack: () -> Unit,
     onStartChange: (String) -> Unit,
     onEndChange: (String) -> Unit,
     onMinMagnitudeChange: (String) -> Unit,
@@ -80,18 +78,19 @@ fun HistoryScreen(
     onSearch: () -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
 ) {
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        // v0.1.7：取消顶部返回箭头；嵌入「时光机」时由外层容器提供统一顶栏
         topBar = {
-            TopAppBar(
-                title = { Text("历史地震查询", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconActionButton(icon = QuakeIcons.ArrowBack, contentDescription = "返回", onClick = onBack)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            if (!embedded) {
+                TopAppBar(
+                    title = { Text("历史地震查询", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                )
+            }
         },
     ) { innerPadding ->
         LazyColumn(

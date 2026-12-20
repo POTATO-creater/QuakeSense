@@ -73,13 +73,6 @@ fun EarthquakeDetailScreen(
         topBar = {
             TopAppBar(
                 title = { Text("地震详情") },
-                navigationIcon = {
-                    IconActionButton(
-                        icon = QuakeIcons.ArrowBack,
-                        contentDescription = "返回",
-                        onClick = onBack,
-                    )
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),

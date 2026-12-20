@@ -39,13 +39,6 @@ fun PrivacyPolicyScreen(
         topBar = {
             TopAppBar(
                 title = { Text("隐私政策", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconActionButton(
-                        icon = QuakeIcons.ArrowBack,
-                        contentDescription = "返回",
-                        onClick = onBack,
-                    )
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),

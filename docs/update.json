@@ -1,18 +1,19 @@
 {
-  "versionCode": 16,
-  "versionName": "0.1.6",
+  "versionCode": 17,
+  "versionName": "0.1.7",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-19T14:53:22Z",
+  "publishedAt": "2026-12-20T03:05:19Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.6/QuakeSense-0.1.6.apk",
-  "sha256": "4a97c6abceebafc3cb9eb303518aff38ad26843bc22ada61d58124b1da86ae10",
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.1.7/QuakeSense-0.1.7.apk",
+  "sha256": "a13b2189aab2ff69c91e6a8a9abe9a04ede755c3d56c6b44d275aed14db42290",
   "sizeBytes": 12577559,
   "changelog": [
-    "底部栏改为全局固定：历史/统计/测站/地图/刷新/设置在所有页面都固定在最下方，切页不动、不重建",
-    "当前页面在底栏高亮；点击底栏切换页面时收拢返回栈，不会越叠越深",
-    "刷新按钮全局可用，任意页面都能刷新列表；切走再回首页列表状态不丢",
-    "新增底部栏路由映射单测，全量单测通过"
+    "底部栏改为 5 栏：首页/地图/测站/时光机/设置，固定在最下方，切页不动",
+    "取消各页面顶部返回/退出箭头，页面切换全靠点底栏（系统返回键仍可用）",
+    "「时光机」= 原历史查询，页内两个标签承载历史查询与数据统计，统计功能不丢",
+    "刷新从底栏移到首页右上角，刷新中转圈提示",
+    "更新底部栏路由单测，全量单测通过"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.6"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.1.7"
 }

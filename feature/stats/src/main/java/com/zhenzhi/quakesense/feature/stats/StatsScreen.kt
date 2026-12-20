@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zhenzhi.quakesense.core.designsystem.EmptyState
 import com.zhenzhi.quakesense.core.designsystem.EmptyWaveIllustration
-import com.zhenzhi.quakesense.core.designsystem.IconActionButton
 import com.zhenzhi.quakesense.core.designsystem.QuakeIcons
 import com.zhenzhi.quakesense.core.designsystem.SectionCard
 
@@ -43,31 +42,31 @@ import com.zhenzhi.quakesense.core.designsystem.SectionCard
 @Composable
 fun StatsRoute(
     viewModel: StatsViewModel,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
 ) {
     val state by viewModel.stats.collectAsStateWithLifecycle()
-    StatsScreen(state = state, onBack = onBack, modifier = modifier)
+    StatsScreen(state = state, modifier = modifier, embedded = embedded)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
     state: QuakeStats,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
 ) {
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        // v0.1.7：取消顶部返回箭头；嵌入「时光机」时由外层容器提供统一顶栏
         topBar = {
-            TopAppBar(
-                title = { Text("地震统计", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconActionButton(icon = QuakeIcons.ArrowBack, contentDescription = "返回", onClick = onBack)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            if (!embedded) {
+                TopAppBar(
+                    title = { Text("地震统计", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                )
+            }
         },
     ) { innerPadding ->
         if (!state.hasData) {
