@@ -1,19 +1,19 @@
 {
-  "versionCode": 22,
-  "versionName": "0.2.2",
+  "versionCode": 23,
+  "versionName": "0.2.3",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-20T06:58:14Z",
+  "publishedAt": "2026-12-20T07:39:26Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.2.2/QuakeSense-0.2.2.apk",
-  "sha256": "c4967b28b7384a11e3557d2efa9ea7a36d8c0ff5ce125c9efc75729ce8b785cc",
-  "sizeBytes": 12877551,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.2.3/QuakeSense-0.2.3.apk",
+  "sha256": "a2107d9e07cf62cb2eae669e2abe9a7454460ee0c0cab31c8e0c617ec9c2bfbe",
+  "sizeBytes": 13514318,
   "changelog": [
-    "新增中文语音播报：播报震源位置、震级、最大震度、地震波预计到达时间与避险提示",
-    "新增紧急预警增强：仅紧急预警点亮屏幕30秒，并把闹钟音量临时拉到最大、60秒后自动恢复",
-    "新增可选无障碍服务：作为后台兜底再次执行亮屏与增音，不读取屏幕、不代替操作，可在设置页开启",
-    "设置页新增语音播报、紧急亮屏增音开关与无障碍权限入口；模拟按钮可试听音效/语音/震动",
-    "语音播报与警报音自动错峰，避免人声被警报盖住；无中文语音包时静默降级"
+    "内置离线中文语音：随包内置113段中文语音片段，按顺序播报震级、震度、震源位置与地震波到达时间",
+    "无需系统语音包：设备没有中文TTS引擎也能正常播报，运行时完全离线、不消耗流量",
+    "智能读法：震级6.5读作六点五、到达18秒读作十八秒，地名匹配最长预设城市，未命中读震源附近",
+    "语音播报可中断：新预警到来时取消上一条语音，避免多条预警语音叠加",
+    "语音片段压缩为单声道32kbps，合计约900KB，包体积可控"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.2.2"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.2.3"
 }

@@ -350,7 +350,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 SwitchRow(
                     title = "中文语音播报",
-                    subtitle = "播报震级、最大震度、震源位置与地震波预计到达时间（需设备有中文语音包）",
+                    subtitle = "播报震级、最大震度、震源位置与地震波预计到达时间（内置离线中文语音，无需系统语音包）",
                     checked = settings.alertVoiceEnabled,
                     enabled = settings.eewEnabled && settings.notifyEnabled,
                     onCheckedChange = onAlertVoiceEnabledChange,

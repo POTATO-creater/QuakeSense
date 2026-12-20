@@ -91,4 +91,62 @@ class VoiceScriptTest {
         val text = VoiceScript.build(alert(place = "不明"), emptySet())
         assertFalse(text.contains("震源位于"))
     }
+
+    // ---------------- 离线片段（v0.2.3） ----------------
+
+    @Test
+    fun `中文整数读法正确`() {
+        assertEquals(listOf("d0"), VoiceScript.numberSegments(0))
+        assertEquals(listOf("d7"), VoiceScript.numberSegments(7))
+        assertEquals(listOf("ten"), VoiceScript.numberSegments(10))
+        assertEquals(listOf("ten", "d8"), VoiceScript.numberSegments(18))
+        assertEquals(listOf("d2", "ten"), VoiceScript.numberSegments(20))
+        assertEquals(listOf("d2", "ten", "d5"), VoiceScript.numberSegments(25))
+        assertEquals(listOf("d1", "hundred"), VoiceScript.numberSegments(100))
+        assertEquals(listOf("d1", "hundred", "d0", "d5"), VoiceScript.numberSegments(105))
+    }
+
+    @Test
+    fun `震级读法带小数点`() {
+        assertEquals(listOf("d6", "dot", "d5"), VoiceScript.magnitudeSegments(6.5))
+        assertEquals(listOf("d7"), VoiceScript.magnitudeSegments(7.0))
+    }
+
+    @Test
+    fun `预设城市最长匹配`() {
+        // 成都 是预设城市之一，且「四川省成都市」包含它
+        val idx = VoiceScript.matchPresetCity("四川省成都市")
+        assertTrue(idx >= 0)
+        assertEquals(-1, VoiceScript.matchPresetCity("某个完全陌生的地名"))
+    }
+
+    @Test
+    fun `离线片段序列含紧急开头与避险结尾`() {
+        val keys = VoiceScript.buildSegments(alert(), emptySet())
+        assertEquals("urgent", keys.first())
+        assertEquals("evacuate", keys.last())
+        // 地点命中预设城市 → place_prefix + pN
+        assertTrue(keys.contains("place_prefix"))
+        assertTrue(keys.any { it.startsWith("p") && it.substring(1).toIntOrNull() != null })
+        // 震级 6.5 → d6 dot d5
+        assertTrue(keys.containsAll(listOf("mag_prefix", "d6", "dot", "d5", "mag_unit")))
+    }
+
+    @Test
+    fun `普通速报离线片段以normal开头`() {
+        val keys = VoiceScript.buildSegments(alert(isWarning = false), emptySet())
+        assertEquals("normal", keys.first())
+    }
+
+    @Test
+    fun `有关注区域时离线片段含到达时间`() {
+        val near = setOf(WatchArea("成都", 30.57, 104.07))
+        val keys = VoiceScript.buildSegments(alert(), near)
+        assertTrue(keys.contains("arrival_prefix"))
+        assertTrue(keys.contains("arrival_suffix"))
+        // prefix 与 suffix 之间必须有数字片段
+        val p = keys.indexOf("arrival_prefix")
+        val s = keys.indexOf("arrival_suffix")
+        assertTrue(s > p + 1)
+    }
 }

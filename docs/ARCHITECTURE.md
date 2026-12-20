@@ -266,6 +266,17 @@ init {
 
 **紧急增强触发链**：`AlertEffects.play` → `EmergencyEffects.boost`（亮屏 + 音量拉满 + 发广播）→ 若用户已授权无障碍，`EmergencyAccessibilityService` 收到广播再兜底执行一次（不再发广播，避免循环）。
 
+### v0.2.3 离线中文语音模块（新增）
+
+| 文件 | 作用 | 改动影响面 |
+| --- | --- | --- |
+| `feature/eew/VoiceScript.kt` | 新增 `buildSegments` 纯函数：EewAlert → 片段 key 列表；含中文整数读法 `numberSegments`、震级/震度读法、预设城市最长匹配 | 改读法或匹配需同步 `VoiceScriptTest` |
+| `feature/eew/OfflineVoicePlayer.kt` | MediaPlayer 顺序播放片段 key（alarm 流、IO 线程、CountDownLatch 等自然播完、generation 取消旧播报） | 片段资源缺失会跳过并记日志，不阻断主流程 |
+| `feature/eew/VoiceAnnouncer.kt` | 入口改为 `speakAlert`：离线优先，系统 TTS 降为极端兜底 | 设备无中文语音包也照常播报 |
+| `feature/eew/res/raw/v_*.mp3` | 113 段随包内置中文语音（14 固定语句 + 13 数字 + 86 城市名），edge-tts 预生成、压缩为单声道 32kbps | 新增城市需同步 PRESET_CITIES 并补对应片段；改音色需重新生成全部片段 |
+
+**语音播报链**：`AlertEffects.play` → 停警报音 → `VoiceAnnouncer.speakAlert` → `VoiceScript.buildSegments` 生成 key 序列 → `OfflineVoicePlayer` 顺序拼接播放。片段与 `WatchArea.PRESET_CITIES` 下标一一对应（`pN`），改城市列表顺序会导致地名读错，需重新生成片段。
+
 **数据源边界**：情报源进列表/地图/详情/统计，预警源进全屏弹窗，海啸源进海啸页，三者靠 `SourceCategory` 分流，互不串扰。
 两个 API 的字段/时间/等级差异全部在 `AggregateParser` 内归一，上层只见统一领域模型。
 

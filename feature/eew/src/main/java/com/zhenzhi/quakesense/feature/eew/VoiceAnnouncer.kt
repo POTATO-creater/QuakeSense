@@ -6,19 +6,24 @@ import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.zhenzhi.quakesense.core.common.AppLog
+import com.zhenzhi.quakesense.core.database.UserSettings
+import com.zhenzhi.quakesense.core.network.model.EewAlert
 import java.util.Locale
 
 /**
- * 中文语音播报执行器（v0.2.2）。
+ * 中文语音播报执行器（v0.2.2 引入，v0.2.3 改为离线优先）。
  *
- * 用系统 [TextToSpeech] 现场合成中文语音——静态音频播报不了动态数据。
- * 设计要点：
- *  - 走 alarm 流：静音键拨到振动也照样出声，符合预警场景。
- *  - 异步初始化：TextToSpeech 构造后要等 onInit 回调，期间来的播报先进 [pendingText]，
- *    初始化成功后立即补播，绝不丢第一次预警。
- *  - 中文能力检测：设备无中文语音包时标记 [chineseAvailable]=false，静默降级为仅警报音，
- *    不影响全屏弹窗主流程。
- *  - 全部 runCatching：TTS 引擎崩溃、被系统回收等任何异常都不向上抛。
+ * 播报优先级（v0.2.3）：
+ *  1. **离线片段**（[OfflineVoicePlayer]）：随包内置的中文音频按 [VoiceScript.buildSegments]
+ *     拼接播放，不依赖系统语音包、不联网——这是默认且推荐路径。
+ *  2. 系统 [TextToSpeech] 兜底：仅当离线片段一个都命不中（极端情况）时才用它现场合成。
+ *
+ * 这样解决了「系统没有中文语音包就播不了」的问题：绝大多数设备直接走离线路径。
+ * TTS 相关设计要点保留：
+ *  - 走 alarm 流：静音键拨到振动也照样出声。
+ *  - 异步初始化：构造后等 onInit，期间来的播报进 [pendingText]，初始化成功立即补播。
+ *  - 中文能力检测：无中文语音包标记 chineseAvailable=false，静默降级。
+ *  - 全部 runCatching：任何异常都不影响全屏弹窗主流程。
  */
 object VoiceAnnouncer {
 
@@ -37,7 +42,28 @@ object VoiceAnnouncer {
     private var pendingText: String? = null
 
     /**
-     * 播报一段中文。可在任意线程调用。
+     * 预警播报统一入口（v0.2.3）：优先离线片段，缺失时回退系统 TTS。
+     * 可在任意线程调用。
+     */
+    fun speakAlert(context: Context, alert: EewAlert, settings: UserSettings) {
+        val segments = VoiceScript.buildSegments(alert, settings.watchAreas)
+        if (segments.isNotEmpty()) {
+            // 离线路径：片段全部随包内置，不依赖系统语音包
+            OfflineVoicePlayer.play(context, segments)
+            return
+        }
+        // 理论上不会发生（至少有 urgent + evacuate），留作极端兜底
+        speak(context, VoiceScript.build(alert, settings.watchAreas))
+    }
+
+    /** 停止当前播报（离线片段或 TTS） */
+    fun stopCurrent() {
+        OfflineVoicePlayer.stop()
+        runCatching { tts?.stop() }
+    }
+
+    /**
+     * 用系统 TTS 播报一段中文（兜底路径）。可在任意线程调用。
      */
     fun speak(context: Context, text: String) {
         if (text.isBlank()) return

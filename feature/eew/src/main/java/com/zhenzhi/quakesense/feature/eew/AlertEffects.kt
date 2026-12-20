@@ -77,9 +77,9 @@ object AlertEffects {
         if (plan.voice) {
             playScope.launch {
                 Thread.sleep(VOICE_DELAY_MS)
+                // 停掉警报音，给语音让路（离线片段走 alarm 流，静音键下也响）
                 stopActiveAudio()
-                val script = VoiceScript.build(alert, settings.watchAreas)
-                VoiceAnnouncer.speak(appContext, script)
+                VoiceAnnouncer.speakAlert(appContext, alert, settings)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.zhenzhi.quakesense.feature.eew
 
+import com.zhenzhi.quakesense.core.common.IntensityScale
 import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.common.nearestWatchDistanceKm
 import com.zhenzhi.quakesense.core.network.model.EewAlert
@@ -74,4 +75,124 @@ object VoiceScript {
     private fun formatMagnitude(mag: Double): String =
         if (mag % 1.0 == 0.0) mag.toInt().toString()
         else String.format(java.util.Locale.US, "%.1f", mag)
+
+    // ------------------------------------------------------------------
+    // 离线语音片段（v0.2.3）：把播报拆成随包内置的中文音频片段 key，
+    // 由 OfflineVoicePlayer 顺序拼接播放，彻底不依赖系统 TTS 语音包。
+    // key 与 res/raw/v_*.mp3 一一对应。
+
+    /**
+     * 生成离线播报的片段 key 序列。纯函数、无 Android API，可单测。
+     *
+     * 每个 key 对应一个随包内置的中文语音片段（如 "d6"→六、"p55"→成都），
+     * 播放端按顺序拼接即可读出完整句子，无需系统语音包、无需联网。
+     */
+    fun buildSegments(alert: EewAlert, watchAreas: Set<WatchArea>): List<String> {
+        val keys = mutableListOf<String>()
+
+        keys += if (alert.isWarning) "urgent" else "normal"
+
+        val place = alert.place.trim()
+        if (place.isNotEmpty() && place != "不明") {
+            val cityIndex = matchPresetCity(place)
+            if (cityIndex >= 0) {
+                keys += "place_prefix"
+                keys += "p$cityIndex"
+            } else {
+                // 地名不在内置片段里，退化为「震源附近」，不读没有的音节
+                keys += "place_unknown"
+            }
+        }
+
+        alert.magnitude?.let { mag ->
+            keys += "mag_prefix"
+            keys += magnitudeSegments(mag)
+            keys += "mag_unit"
+        }
+
+        val intensity = alert.maxIntensity
+        if (intensity.isKnown) {
+            keys += intensitySegments(intensity)
+        }
+
+        val arrivalSec = arrivalSeconds(alert, watchAreas)
+        if (arrivalSec != null) {
+            keys += "arrival_prefix"
+            keys += numberSegments(arrivalSec)
+            keys += "arrival_suffix"
+        }
+
+        keys += "evacuate"
+        return keys
+    }
+
+    /**
+     * 在预设城市里做最长匹配，返回 [WatchArea.PRESET_CITIES] 下标；未命中返回 -1。
+     * 最长匹配避免「西安」被「西」之类短名抢占（当前无此情况，但留保险）。
+     */
+    internal fun matchPresetCity(place: String): Int {
+        var best = -1
+        var bestLen = 0
+        for (i in WatchArea.PRESET_CITIES.indices) {
+            val name = WatchArea.PRESET_CITIES[i].name
+            if (place.contains(name) && name.length > bestLen) {
+                best = i
+                bestLen = name.length
+            }
+        }
+        return best
+    }
+
+    /** 中文整数读法：18→[d1,ten,d8]，20→[d2,ten]，105→[d1,hundred,d0,d5] */
+    internal fun numberSegments(n: Int): List<String> {
+        if (n <= 0) return listOf("d0")
+        if (n < 10) return listOf("d$n")
+        if (n == 10) return listOf("ten")
+        if (n < 20) return listOf("ten", "d${n - 10}")
+        if (n < 100) {
+            val r = mutableListOf("d${n / 10}", "ten")
+            if (n % 10 > 0) r += "d${n % 10}"
+            return r
+        }
+        if (n < 1000) {
+            val r = mutableListOf("d${n / 100}", "hundred")
+            val rest = n % 100
+            if (rest == 0) return r
+            if (rest < 10) r += "d0" // 一百零五
+            r += numberSegments(rest)
+            return r
+        }
+        return emptyList() // 约 10 分钟以上没有播报意义，交给上层省略
+    }
+
+    /** 震级读法：6.5→[d6,dot,d5]，7.0→[d7] */
+    internal fun magnitudeSegments(mag: Double): List<String> {
+        val r = numberSegments(mag.toInt()).toMutableList()
+        val tenth = ((mag - mag.toInt()) * 10).roundToInt()
+        if (tenth > 0) {
+            r += "dot"
+            r += "d$tenth"
+        }
+        return r
+    }
+
+    /** 震度读法：日本震度带「强弱」，其余按烈度数字读 */
+    internal fun intensitySegments(intensity: com.zhenzhi.quakesense.core.common.SeismicIntensity): List<String> {
+        if (!intensity.isKnown) return emptyList()
+        return when (intensity.scale) {
+            IntensityScale.JMA -> {
+                val label = intensity.shortLabel // "5弱" / "5强" / "7"
+                val r = mutableListOf("intensity_jp")
+                label.firstOrNull()?.digitToIntOrNull()?.let { r += "d$it" }
+                when {
+                    label.contains("弱") -> r += "weak"
+                    label.contains("强") || label.contains("強") -> r += "strong"
+                }
+                r
+            }
+            IntensityScale.CENC, IntensityScale.MMI ->
+                listOf("intensity_cn") + numberSegments(intensity.level)
+            else -> emptyList()
+        }
+    }
 }
