@@ -3,6 +3,8 @@ package com.zhenzhi.quakesense.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zhenzhi.quakesense.core.common.AccentColor
+import com.zhenzhi.quakesense.core.common.AlertSoundType
+import com.zhenzhi.quakesense.core.common.AlertVibrationPattern
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.data.EarthquakeRepository
@@ -66,6 +68,22 @@ class SettingsViewModel(
 
     fun setMinNotifyMagnitude(value: Float) {
         viewModelScope.launch { preferences.setMinNotifyMagnitude(value) }
+    }
+
+    fun setAlertSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAlertSoundEnabled(enabled) }
+    }
+
+    fun setAlertSoundType(type: AlertSoundType) {
+        viewModelScope.launch { preferences.setAlertSoundType(type) }
+    }
+
+    fun setAlertVibrationEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAlertVibrationEnabled(enabled) }
+    }
+
+    fun setAlertVibrationPattern(pattern: AlertVibrationPattern) {
+        viewModelScope.launch { preferences.setAlertVibrationPattern(pattern) }
     }
 
     fun setQuietHoursEnabled(enabled: Boolean) {

@@ -216,6 +216,8 @@ class EewService : Service() {
             }
             EewCenter.publish(alert)
             EewNotifier.showAlert(this@EewService, alert)
+            // v0.2.1：按用户设置的音效/震动提醒。失败被 AlertEffects 内部吞掉，不影响弹窗主流程。
+            AlertEffects.play(this@EewService, alert, settings)
         }
     }
 

@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.zhenzhi.quakesense.core.common.AccentColor
+import com.zhenzhi.quakesense.core.common.AlertSoundType
+import com.zhenzhi.quakesense.core.common.AlertVibrationPattern
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.common.parseWatchArea
@@ -176,6 +178,14 @@ data class UserSettings(
     val minNotifyTier: Int = 2,
     /** 通知最低震级：震级 >= 该值才提醒（v0.1.2）。0 表示不按震级过滤 */
     val minNotifyMagnitude: Float = 0f,
+    /** 预警是否播放音效（v0.2.1） */
+    val alertSoundEnabled: Boolean = true,
+    /** 预警音效类型（v0.2.1；v0.2.1 默认改为内置的日本真实预警音） */
+    val alertSoundType: AlertSoundType = AlertSoundType.JAPAN_EEW,
+    /** 预警是否震动（v0.2.1） */
+    val alertVibrationEnabled: Boolean = true,
+    /** 预警震动模式（v0.2.1） */
+    val alertVibrationPattern: AlertVibrationPattern = AlertVibrationPattern.LONG,
     /** 免打扰时段是否启用（v0.1.2） */
     val quietHoursEnabled: Boolean = false,
     /** 免打扰起始小时 0-23（v0.1.2） */
@@ -232,6 +242,10 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val NOTIFY_ENABLED = booleanPreferencesKey("notify_enabled")
         val MIN_NOTIFY_TIER = intPreferencesKey("min_notify_tier")
         val MIN_NOTIFY_MAGNITUDE = intPreferencesKey("min_notify_magnitude_x10") // 震级×10 存整数
+        val ALERT_SOUND_ENABLED = booleanPreferencesKey("alert_sound_enabled")
+        val ALERT_SOUND_TYPE = stringPreferencesKey("alert_sound_type")
+        val ALERT_VIBRATION_ENABLED = booleanPreferencesKey("alert_vibration_enabled")
+        val ALERT_VIBRATION_PATTERN = stringPreferencesKey("alert_vibration_pattern")
         val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         val QUIET_START_HOUR = intPreferencesKey("quiet_start_hour")
         val QUIET_END_HOUR = intPreferencesKey("quiet_end_hour")
@@ -278,6 +292,10 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             notifyEnabled = this[Keys.NOTIFY_ENABLED] ?: true,
             minNotifyTier = (this[Keys.MIN_NOTIFY_TIER] ?: 2).coerceIn(0, 6),
             minNotifyMagnitude = ((this[Keys.MIN_NOTIFY_MAGNITUDE] ?: 0) / 10f).coerceIn(0f, 9f),
+            alertSoundEnabled = this[Keys.ALERT_SOUND_ENABLED] ?: true,
+            alertSoundType = AlertSoundType.fromKey(this[Keys.ALERT_SOUND_TYPE]),
+            alertVibrationEnabled = this[Keys.ALERT_VIBRATION_ENABLED] ?: true,
+            alertVibrationPattern = AlertVibrationPattern.fromKey(this[Keys.ALERT_VIBRATION_PATTERN]),
             quietHoursEnabled = this[Keys.QUIET_HOURS_ENABLED] ?: false,
             quietStartHour = (this[Keys.QUIET_START_HOUR] ?: 23).coerceIn(0, 23),
             quietEndHour = (this[Keys.QUIET_END_HOUR] ?: 7).coerceIn(0, 23),
@@ -363,6 +381,22 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         it[Keys.MIN_NOTIFY_MAGNITUDE] = (value.coerceIn(0f, 9f) * 10).toInt()
     }
 
+    suspend fun setAlertSoundEnabled(enabled: Boolean) = edit {
+        it[Keys.ALERT_SOUND_ENABLED] = enabled
+    }
+
+    suspend fun setAlertSoundType(type: AlertSoundType) = edit {
+        it[Keys.ALERT_SOUND_TYPE] = type.name
+    }
+
+    suspend fun setAlertVibrationEnabled(enabled: Boolean) = edit {
+        it[Keys.ALERT_VIBRATION_ENABLED] = enabled
+    }
+
+    suspend fun setAlertVibrationPattern(pattern: AlertVibrationPattern) = edit {
+        it[Keys.ALERT_VIBRATION_PATTERN] = pattern.name
+    }
+
     suspend fun setQuietHoursEnabled(enabled: Boolean) =
         edit { it[Keys.QUIET_HOURS_ENABLED] = enabled }
 
@@ -420,6 +454,10 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         root.put("notifyEnabled", s.notifyEnabled)
         root.put("minNotifyTier", s.minNotifyTier)
         root.put("minNotifyMagnitudeX10", (s.minNotifyMagnitude * 10).toInt())
+        root.put("alertSoundEnabled", s.alertSoundEnabled)
+        root.put("alertSoundType", s.alertSoundType.name)
+        root.put("alertVibrationEnabled", s.alertVibrationEnabled)
+        root.put("alertVibrationPattern", s.alertVibrationPattern.name)
         root.put("quietHoursEnabled", s.quietHoursEnabled)
         root.put("quietStartHour", s.quietStartHour)
         root.put("quietEndHour", s.quietEndHour)
@@ -465,6 +503,14 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             optBool("notifyEnabled")?.let { prefs[Keys.NOTIFY_ENABLED] = it; count++ }
             optInt("minNotifyTier")?.let { prefs[Keys.MIN_NOTIFY_TIER] = it.coerceIn(0, 6); count++ }
             optInt("minNotifyMagnitudeX10")?.let { prefs[Keys.MIN_NOTIFY_MAGNITUDE] = it.coerceIn(0, 90); count++ }
+            optBool("alertSoundEnabled")?.let { prefs[Keys.ALERT_SOUND_ENABLED] = it; count++ }
+            optString("alertSoundType")?.let { v ->
+                runCatching { AlertSoundType.valueOf(v) }.getOrNull()?.let { prefs[Keys.ALERT_SOUND_TYPE] = it.name; count++ }
+            }
+            optBool("alertVibrationEnabled")?.let { prefs[Keys.ALERT_VIBRATION_ENABLED] = it; count++ }
+            optString("alertVibrationPattern")?.let { v ->
+                runCatching { AlertVibrationPattern.valueOf(v) }.getOrNull()?.let { prefs[Keys.ALERT_VIBRATION_PATTERN] = it.name; count++ }
+            }
             optBool("quietHoursEnabled")?.let { prefs[Keys.QUIET_HOURS_ENABLED] = it; count++ }
             optInt("quietStartHour")?.let { prefs[Keys.QUIET_START_HOUR] = it.coerceIn(0, 23); count++ }
             optInt("quietEndHour")?.let { prefs[Keys.QUIET_END_HOUR] = it.coerceIn(0, 23); count++ }

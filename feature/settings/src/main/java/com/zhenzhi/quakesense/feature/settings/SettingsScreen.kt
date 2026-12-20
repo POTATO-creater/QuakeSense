@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zhenzhi.quakesense.core.common.AccentColor
+import com.zhenzhi.quakesense.core.common.AlertSoundType
+import com.zhenzhi.quakesense.core.common.AlertVibrationPattern
 import com.zhenzhi.quakesense.core.common.LocationMode
 import com.zhenzhi.quakesense.core.common.WatchArea
 import com.zhenzhi.quakesense.core.database.ThemeMode
@@ -66,6 +68,7 @@ fun SettingsRoute(
     onOpenSourceManager: () -> Unit,
     onOpenFeedback: () -> Unit,
     onEewToggle: (Boolean) -> Unit,
+    onSimulateAlert: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -87,6 +90,11 @@ fun SettingsRoute(
         onNotifyToggle = viewModel::setNotifyEnabled,
         onTierChange = viewModel::setMinNotifyTier,
         onMinMagnitudeChange = viewModel::setMinNotifyMagnitude,
+        onAlertSoundEnabledChange = viewModel::setAlertSoundEnabled,
+        onAlertSoundTypeChange = viewModel::setAlertSoundType,
+        onAlertVibrationEnabledChange = viewModel::setAlertVibrationEnabled,
+        onAlertVibrationPatternChange = viewModel::setAlertVibrationPattern,
+        onSimulateAlert = onSimulateAlert,
         onQuietEnabledChange = viewModel::setQuietHoursEnabled,
         onQuietHoursChange = viewModel::setQuietHours,
         onAddWatchArea = viewModel::addWatchArea,
@@ -111,7 +119,7 @@ fun SettingsRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
@@ -126,6 +134,11 @@ fun SettingsScreen(
     onNotifyToggle: (Boolean) -> Unit,
     onTierChange: (Int) -> Unit,
     onMinMagnitudeChange: (Float) -> Unit,
+    onAlertSoundEnabledChange: (Boolean) -> Unit,
+    onAlertSoundTypeChange: (AlertSoundType) -> Unit,
+    onAlertVibrationEnabledChange: (Boolean) -> Unit,
+    onAlertVibrationPatternChange: (AlertVibrationPattern) -> Unit,
+    onSimulateAlert: () -> Unit,
     onQuietEnabledChange: (Boolean) -> Unit,
     onQuietHoursChange: (Int, Int) -> Unit,
     onAddWatchArea: (WatchArea) -> Unit,
@@ -253,7 +266,89 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
+                // ---------------- 预警音效 / 震动（v0.2.1） ----------------
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "提醒方式",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(8.dp))
+                SwitchRow(
+                    title = "预警音效",
+                    subtitle = "收到预警时播放警报声（走闹钟通道，静音下也响）",
+                    checked = settings.alertSoundEnabled,
+                    enabled = settings.eewEnabled && settings.notifyEnabled,
+                    onCheckedChange = onAlertSoundEnabledChange,
+                )
+                if (settings.alertSoundEnabled) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "音效类型",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AlertSoundType.entries.forEach { type ->
+                            FilterChip(
+                                selected = settings.alertSoundType == type,
+                                onClick = { onAlertSoundTypeChange(type) },
+                                label = { Text(type.label) },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                SwitchRow(
+                    title = "震动提醒",
+                    subtitle = "收到预警时震动，可与音效同时开启",
+                    checked = settings.alertVibrationEnabled,
+                    enabled = settings.eewEnabled && settings.notifyEnabled,
+                    onCheckedChange = onAlertVibrationEnabledChange,
+                )
+                if (settings.alertVibrationEnabled) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "震动节奏",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AlertVibrationPattern.entries.forEach { pattern ->
+                            FilterChip(
+                                selected = settings.alertVibrationPattern == pattern,
+                                onClick = { onAlertVibrationPatternChange(pattern) },
+                                label = { Text(pattern.label) },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onSimulateAlert,
+                    modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)),
+                ) {
+                    Text("模拟预警 · 试听音效与震动")
+                }
+                Text(
+                    text = "不会真的上报地震，仅用一条演示数据预览全屏弹窗、音效与震动效果。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
                 Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(Modifier.height(12.dp))
                 SwitchRow(
                     title = "免打扰时段",
                     subtitle = "时段内只提醒紧急预警，其余静默记录",

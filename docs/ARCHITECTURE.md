@@ -234,6 +234,23 @@ init {
 | `app/AppContainer.kt` / `QuakeApp.kt` | 组装并启动聚合仓储（随进程常驻） | 两条 WS + 30s 心跳，远比逐源轮询省电 |
 | `app/QuakeMonitorApp.kt` | 加 TSUNAMI / SOURCE_MANAGER 路由；bottomTabForRoute 映射 SOURCE_MANAGER→设置 | 底栏仍 5 栏不变 |
 
+### v0.2.1 预警音效/震动模块（新增）
+
+| 文件 | 作用 | 改动影响面 |
+| --- | --- | --- |
+| `core/common/AlertSoundType.kt` | 音效类型枚举：JAPAN_EEW(默认)/SIREN/BEEP/SYSTEM_ALARM/NONE；`fromKey` 容错回退到 JAPAN_EEW | 改枚举值会影响 DataStore 存储值与 UI 选项 |
+| `core/common/AlertVibrationPattern.kt` | 震动节奏枚举：SHORT/LONG/SOS，含 `pattern` | 模式只存意图，实际震动在 feature:eew |
+| `core/database/UserPreferences.kt` | UserSettings 加 4 个音效/震动字段 + Key + setter + JSON 导入导出 | 默认值改动影响新用户；旧值自动兼容 |
+| `feature/eew/AlertEffectPlan.kt` | 纯函数：按设置生成「怎么响/怎么震」计划，无 Android API，可单测 | 决策与执行分离，改这里需同步单测 |
+| `feature/eew/AlertEffects.kt` | 执行器：MediaPlayer 播放 raw 资源(alarm流)、ToneGenerator 蜂鸣、系统铃声、Vibrator；含去重与失败兜底 | 播放失败被吞掉，绝不影响全屏弹窗主流程 |
+| `feature/eew/res/raw/eew_japan.mp3` / `eew_siren.mp3` | 随包内置的真实预警音频（MIT 开源项目采集），离线可用 | 替换/新增音频只需换文件 + AlertEffects 的 when 分支 |
+| `feature/eew/DemoAlert.kt` | 模拟预警：构造演示 EewAlert + 触发弹窗/音效/震动，供设置页试听 | 不联网、不写库、不进历史 |
+| `feature/eew/EewService.kt` | 真实预警弹窗时同步调 `AlertEffects.play` | 与模拟按钮共用效果引擎，靠 eventId 去重 |
+| `feature/settings/SettingsScreen.kt` / `SettingsViewModel.kt` | 设置页「提醒方式」区块 + 模拟按钮；ViewModel 补 4 个 setter | 音效/震动开关受 EEW 总开关联动禁用 |
+| `app/QuakeMonitorApp.kt` | SettingsRoute 接线 `onSimulateAlert = DemoAlert.trigger(context, vm.settings.value)` | 之前缺此参数导致编译不过，v0.2.1 补齐 |
+
+**音效播放通道**：真实音频走 `USAGE_ALARM`（静音键/媒体音量下调也响）；蜂鸣走 `STREAM_ALARM`；系统铃声走系统默认闹钟。三者都做过失败兜底，任一失败都不阻断全屏弹窗。
+
 **数据源边界**：情报源进列表/地图/详情/统计，预警源进全屏弹窗，海啸源进海啸页，三者靠 `SourceCategory` 分流，互不串扰。
 两个 API 的字段/时间/等级差异全部在 `AggregateParser` 内归一，上层只见统一领域模型。
 

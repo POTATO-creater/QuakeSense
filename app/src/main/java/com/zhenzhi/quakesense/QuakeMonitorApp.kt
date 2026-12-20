@@ -30,6 +30,7 @@ import com.zhenzhi.quakesense.core.designsystem.AppBottomBar
 import com.zhenzhi.quakesense.core.designsystem.BottomBarTab
 import com.zhenzhi.quakesense.feature.detail.EarthquakeDetailRoute
 import com.zhenzhi.quakesense.feature.detail.EarthquakeDetailViewModel
+import com.zhenzhi.quakesense.feature.eew.DemoAlert
 import com.zhenzhi.quakesense.feature.eew.EewAlertOverlay
 import com.zhenzhi.quakesense.feature.eew.EewService
 import com.zhenzhi.quakesense.feature.list.EarthquakeListRoute
@@ -190,6 +191,7 @@ fun QuakeSenseApp(container: AppContainer) {
                             onEewToggle = { enabled ->
                                 if (enabled) EewService.start(context) else EewService.stop(context)
                             },
+                            onSimulateAlert = { DemoAlert.trigger(context, vm.settings.value) },
                         )
                     }
 
