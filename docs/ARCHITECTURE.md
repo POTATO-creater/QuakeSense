@@ -249,7 +249,22 @@ init {
 | `feature/settings/SettingsScreen.kt` / `SettingsViewModel.kt` | 设置页「提醒方式」区块 + 模拟按钮；ViewModel 补 4 个 setter | 音效/震动开关受 EEW 总开关联动禁用 |
 | `app/QuakeMonitorApp.kt` | SettingsRoute 接线 `onSimulateAlert = DemoAlert.trigger(context, vm.settings.value)` | 之前缺此参数导致编译不过，v0.2.1 补齐 |
 
-**音效播放通道**：真实音频走 `USAGE_ALARM`（静音键/媒体音量下调也响）；蜂鸣走 `STREAM_ALARM`；系统铃声走系统默认闹钟。三者都做过失败兜底，任一失败都不阻断全屏弹窗。
+### v0.2.2 语音播报 / 紧急增强模块（新增）
+
+| 文件 | 作用 | 改动影响面 |
+| --- | --- | --- |
+| `feature/eew/VoiceScript.kt` | 纯函数：EewAlert + 关注区域 → 中文播报文案（震级/震度/位置/S 波到时），无 Android API 可单测 | 改文案或到时算法需同步 `VoiceScriptTest` |
+| `feature/eew/VoiceAnnouncer.kt` | 系统 TextToSpeech 执行器：中文检测、alarm 流、异步初始化待播队列、失败静默降级 | 无中文语音包的设备自动只响警报音 |
+| `feature/eew/EmergencyEffects.kt` | 紧急预警亮屏（WakeLock 30s）+ 闹钟音量临时拉满（60s 恢复）+ 发兜底广播 | 只对 isWarning 生效；全程 runCatching 不影响弹窗 |
+| `feature/eew/EmergencyAccessibilityService.kt` | 可选无障碍服务：只收一条应用内广播，兜底再执行一次亮屏/增音 | 不读屏、不代点、不采集；用户可随时关闭 |
+| `core/common/AccessibilityHelper.kt` | 查询无障碍服务是否已启用 + 跳转系统设置；服务类名常量集中于此 | 设置页无需依赖 feature:eew |
+| `app/src/main/res/xml/accessibility_service_config.xml` | 无障碍服务声明：eventTypes=typeWindowStateChanged、feedbackGeneric | 与 Manifest 的 meta-data 引用必须一致 |
+| `core/database/UserPreferences.kt` | 加 `alertVoiceEnabled` / `emergencyScreenWakeEnabled` 字段、Key、setter、JSON 导入导出 | 默认值 true；旧版本导入自动兼容 |
+| `feature/settings/SettingsScreen.kt` | 「提醒方式」加语音播报、紧急增强、无障碍入口与状态 | 开关受 EEW 总开关联动禁用 |
+
+**音效播放通道**：真实音频走 `USAGE_ALARM`（静音键/媒体音量下调也响）；蜂鸣走 `STREAM_ALARM`；系统铃声走系统默认闹钟；TTS 走 alarm 流。全部做过失败兜底，任一失败都不阻断全屏弹窗。
+
+**紧急增强触发链**：`AlertEffects.play` → `EmergencyEffects.boost`（亮屏 + 音量拉满 + 发广播）→ 若用户已授权无障碍，`EmergencyAccessibilityService` 收到广播再兜底执行一次（不再发广播，避免循环）。
 
 **数据源边界**：情报源进列表/地图/详情/统计，预警源进全屏弹窗，海啸源进海啸页，三者靠 `SourceCategory` 分流，互不串扰。
 两个 API 的字段/时间/等级差异全部在 `AggregateParser` 内归一，上层只见统一领域模型。

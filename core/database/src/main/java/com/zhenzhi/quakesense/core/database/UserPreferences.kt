@@ -186,6 +186,10 @@ data class UserSettings(
     val alertVibrationEnabled: Boolean = true,
     /** 预警震动模式（v0.2.1） */
     val alertVibrationPattern: AlertVibrationPattern = AlertVibrationPattern.LONG,
+    /** 预警是否中文语音播报震级/到达时间（v0.2.2） */
+    val alertVoiceEnabled: Boolean = true,
+    /** 紧急预警时是否亮屏并把闹钟音量临时拉到最大（v0.2.2） */
+    val emergencyScreenWakeEnabled: Boolean = true,
     /** 免打扰时段是否启用（v0.1.2） */
     val quietHoursEnabled: Boolean = false,
     /** 免打扰起始小时 0-23（v0.1.2） */
@@ -246,6 +250,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         val ALERT_SOUND_TYPE = stringPreferencesKey("alert_sound_type")
         val ALERT_VIBRATION_ENABLED = booleanPreferencesKey("alert_vibration_enabled")
         val ALERT_VIBRATION_PATTERN = stringPreferencesKey("alert_vibration_pattern")
+        val ALERT_VOICE_ENABLED = booleanPreferencesKey("alert_voice_enabled")
+        val EMERGENCY_SCREEN_WAKE_ENABLED = booleanPreferencesKey("emergency_screen_wake_enabled")
         val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
         val QUIET_START_HOUR = intPreferencesKey("quiet_start_hour")
         val QUIET_END_HOUR = intPreferencesKey("quiet_end_hour")
@@ -296,6 +302,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             alertSoundType = AlertSoundType.fromKey(this[Keys.ALERT_SOUND_TYPE]),
             alertVibrationEnabled = this[Keys.ALERT_VIBRATION_ENABLED] ?: true,
             alertVibrationPattern = AlertVibrationPattern.fromKey(this[Keys.ALERT_VIBRATION_PATTERN]),
+            alertVoiceEnabled = this[Keys.ALERT_VOICE_ENABLED] ?: true,
+            emergencyScreenWakeEnabled = this[Keys.EMERGENCY_SCREEN_WAKE_ENABLED] ?: true,
             quietHoursEnabled = this[Keys.QUIET_HOURS_ENABLED] ?: false,
             quietStartHour = (this[Keys.QUIET_START_HOUR] ?: 23).coerceIn(0, 23),
             quietEndHour = (this[Keys.QUIET_END_HOUR] ?: 7).coerceIn(0, 23),
@@ -397,6 +405,14 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         it[Keys.ALERT_VIBRATION_PATTERN] = pattern.name
     }
 
+    suspend fun setAlertVoiceEnabled(enabled: Boolean) = edit {
+        it[Keys.ALERT_VOICE_ENABLED] = enabled
+    }
+
+    suspend fun setEmergencyScreenWakeEnabled(enabled: Boolean) = edit {
+        it[Keys.EMERGENCY_SCREEN_WAKE_ENABLED] = enabled
+    }
+
     suspend fun setQuietHoursEnabled(enabled: Boolean) =
         edit { it[Keys.QUIET_HOURS_ENABLED] = enabled }
 
@@ -458,6 +474,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
         root.put("alertSoundType", s.alertSoundType.name)
         root.put("alertVibrationEnabled", s.alertVibrationEnabled)
         root.put("alertVibrationPattern", s.alertVibrationPattern.name)
+        root.put("alertVoiceEnabled", s.alertVoiceEnabled)
+        root.put("emergencyScreenWakeEnabled", s.emergencyScreenWakeEnabled)
         root.put("quietHoursEnabled", s.quietHoursEnabled)
         root.put("quietStartHour", s.quietStartHour)
         root.put("quietEndHour", s.quietEndHour)
@@ -511,6 +529,8 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
             optString("alertVibrationPattern")?.let { v ->
                 runCatching { AlertVibrationPattern.valueOf(v) }.getOrNull()?.let { prefs[Keys.ALERT_VIBRATION_PATTERN] = it.name; count++ }
             }
+            optBool("alertVoiceEnabled")?.let { prefs[Keys.ALERT_VOICE_ENABLED] = it; count++ }
+            optBool("emergencyScreenWakeEnabled")?.let { prefs[Keys.EMERGENCY_SCREEN_WAKE_ENABLED] = it; count++ }
             optBool("quietHoursEnabled")?.let { prefs[Keys.QUIET_HOURS_ENABLED] = it; count++ }
             optInt("quietStartHour")?.let { prefs[Keys.QUIET_START_HOUR] = it.coerceIn(0, 23); count++ }
             optInt("quietEndHour")?.let { prefs[Keys.QUIET_END_HOUR] = it.coerceIn(0, 23); count++ }

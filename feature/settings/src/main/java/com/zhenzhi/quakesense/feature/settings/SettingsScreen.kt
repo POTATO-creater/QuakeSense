@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zhenzhi.quakesense.core.common.AccessibilityHelper
 import com.zhenzhi.quakesense.core.common.AccentColor
 import com.zhenzhi.quakesense.core.common.AlertSoundType
 import com.zhenzhi.quakesense.core.common.AlertVibrationPattern
@@ -73,6 +74,11 @@ fun SettingsRoute(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // 无障碍权限不是本 App 能自己授予的，这里只读系统状态并展示，引导用户去系统设置开启
+    val accessibilityEnabled = remember(settings) {
+        AccessibilityHelper.isEmergencyServiceEnabled(context)
+    }
 
     SettingsScreen(
         settings = settings,
@@ -94,6 +100,10 @@ fun SettingsRoute(
         onAlertSoundTypeChange = viewModel::setAlertSoundType,
         onAlertVibrationEnabledChange = viewModel::setAlertVibrationEnabled,
         onAlertVibrationPatternChange = viewModel::setAlertVibrationPattern,
+        onAlertVoiceEnabledChange = viewModel::setAlertVoiceEnabled,
+        onEmergencyWakeEnabledChange = viewModel::setEmergencyScreenWakeEnabled,
+        accessibilityEnabled = accessibilityEnabled,
+        onOpenAccessibilitySettings = { AccessibilityHelper.openAccessibilitySettings(context) },
         onSimulateAlert = onSimulateAlert,
         onQuietEnabledChange = viewModel::setQuietHoursEnabled,
         onQuietHoursChange = viewModel::setQuietHours,
@@ -138,6 +148,10 @@ fun SettingsScreen(
     onAlertSoundTypeChange: (AlertSoundType) -> Unit,
     onAlertVibrationEnabledChange: (Boolean) -> Unit,
     onAlertVibrationPatternChange: (AlertVibrationPattern) -> Unit,
+    onAlertVoiceEnabledChange: (Boolean) -> Unit,
+    onEmergencyWakeEnabledChange: (Boolean) -> Unit,
+    accessibilityEnabled: Boolean,
+    onOpenAccessibilitySettings: () -> Unit,
     onSimulateAlert: () -> Unit,
     onQuietEnabledChange: (Boolean) -> Unit,
     onQuietHoursChange: (Int, Int) -> Unit,
@@ -334,14 +348,50 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
+                SwitchRow(
+                    title = "中文语音播报",
+                    subtitle = "播报震级、最大震度、震源位置与地震波预计到达时间（需设备有中文语音包）",
+                    checked = settings.alertVoiceEnabled,
+                    enabled = settings.eewEnabled && settings.notifyEnabled,
+                    onCheckedChange = onAlertVoiceEnabledChange,
+                )
+
+                Spacer(Modifier.height(12.dp))
+                SwitchRow(
+                    title = "紧急预警亮屏并调大音量",
+                    subtitle = "仅紧急预警生效：点亮屏幕并把闹钟音量临时拉到最大，60 秒后恢复",
+                    checked = settings.emergencyScreenWakeEnabled,
+                    enabled = settings.eewEnabled && settings.notifyEnabled,
+                    onCheckedChange = onEmergencyWakeEnabledChange,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = if (accessibilityEnabled) "无障碍增强：已开启" else "无障碍增强：未开启（可选，用于后台兜底）",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (accessibilityEnabled) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onOpenAccessibilitySettings,
+                    modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)),
+                ) {
+                    Text(if (accessibilityEnabled) "关闭无障碍权限" else "开启无障碍权限")
+                }
+                Text(
+                    text = "无障碍服务只接收本应用的紧急广播，不读取屏幕、不代替操作；关闭后亮屏与增音仍会直接执行。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Spacer(Modifier.height(12.dp))
                 androidx.compose.material3.OutlinedButton(
                     onClick = onSimulateAlert,
                     modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)),
                 ) {
-                    Text("模拟预警 · 试听音效与震动")
+                    Text("模拟预警 · 试听音效/语音/震动")
                 }
                 Text(
-                    text = "不会真的上报地震，仅用一条演示数据预览全屏弹窗、音效与震动效果。",
+                    text = "不会真的上报地震，仅用一条演示数据预览全屏弹窗、音效、语音播报与震动效果。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

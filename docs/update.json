@@ -1,19 +1,19 @@
 {
-  "versionCode": 21,
-  "versionName": "0.2.1",
+  "versionCode": 22,
+  "versionName": "0.2.2",
   "minSupportedVersionCode": 0,
-  "publishedAt": "2026-12-20T05:21:20Z",
+  "publishedAt": "2026-12-20T06:58:14Z",
   "channel": "beta",
-  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.2.1/QuakeSense-0.2.1.apk",
-  "sha256": "f9570675a7d10b840a019eb5d487b2ba57624854ad7cd6655f0a1b9a7f58cc97",
-  "sizeBytes": 12876627,
+  "apkUrl": "https://github.com/POTATO-creater/QuakeSense/releases/download/v0.2.2/QuakeSense-0.2.2.apk",
+  "sha256": "c4967b28b7384a11e3557d2efa9ea7a36d8c0ff5ce125c9efc75729ce8b785cc",
+  "sizeBytes": 12877551,
   "changelog": [
-    "加入真实预警音频：日本紧急地震速报（约13秒）与紧急警报（约6秒）随包内置，离线可用、静音下也响",
-    "设置页新增音效类型选择：日本预警音（默认）/紧急警报音/内置蜂鸣/系统警报音/关闭",
-    "设置页新增震动节奏选择：短震/长震/SOS，可与音效同时开启",
-    "新增模拟预警按钮：用演示数据预览全屏弹窗、音效与震动，不上报、不写历史",
-    "真实预警弹窗时同步播放音效与震动，与模拟按钮共用效果引擎"
+    "新增中文语音播报：播报震源位置、震级、最大震度、地震波预计到达时间与避险提示",
+    "新增紧急预警增强：仅紧急预警点亮屏幕30秒，并把闹钟音量临时拉到最大、60秒后自动恢复",
+    "新增可选无障碍服务：作为后台兜底再次执行亮屏与增音，不读取屏幕、不代替操作，可在设置页开启",
+    "设置页新增语音播报、紧急亮屏增音开关与无障碍权限入口；模拟按钮可试听音效/语音/震动",
+    "语音播报与警报音自动错峰，避免人声被警报盖住；无中文语音包时静默降级"
   ],
   "forceUpdate": false,
-  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.2.1"
+  "releaseNotesUrl": "https://github.com/POTATO-creater/QuakeSense/releases/tag/v0.2.2"
 }

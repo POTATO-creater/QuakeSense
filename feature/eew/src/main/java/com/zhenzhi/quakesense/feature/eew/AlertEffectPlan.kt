@@ -18,6 +18,8 @@ data class AlertEffectPlan(
     val beepSequence: List<Pair<Long, Long>>,
     val vibrate: Boolean,
     val vibrationPattern: LongArray,
+    /** 是否中文语音播报震级/到达时间（v0.2.2） */
+    val voice: Boolean,
 ) {
     companion object {
         /** 内置蜂鸣：三短一长，节奏明显区别于系统通知 */
@@ -41,6 +43,7 @@ data class AlertEffectPlan(
                 beepSequence = beep,
                 vibrate = settings.alertVibrationEnabled,
                 vibrationPattern = settings.alertVibrationPattern.pattern.copyOf(),
+                voice = settings.alertVoiceEnabled,
             )
         }
     }

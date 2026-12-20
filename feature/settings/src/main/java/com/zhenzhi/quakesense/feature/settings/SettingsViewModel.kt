@@ -86,6 +86,14 @@ class SettingsViewModel(
         viewModelScope.launch { preferences.setAlertVibrationPattern(pattern) }
     }
 
+    fun setAlertVoiceEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAlertVoiceEnabled(enabled) }
+    }
+
+    fun setEmergencyScreenWakeEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setEmergencyScreenWakeEnabled(enabled) }
+    }
+
     fun setQuietHoursEnabled(enabled: Boolean) {
         viewModelScope.launch { preferences.setQuietHoursEnabled(enabled) }
     }

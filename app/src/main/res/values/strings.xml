@@ -2,4 +2,7 @@
 <resources>
     <!-- 应用名：桌面图标下显示的文字，也是任务管理器里的名字 -->
     <string name="app_name">震知</string>
+
+    <!-- 无障碍服务说明：仅在系统授权页面展示，说明用途与隐私边界 -->
+    <string name="accessibility_service_description">震知紧急预警增强服务：仅在收到紧急地震预警时，协助点亮屏幕并把闹钟音量临时调到最大，60 秒后自动恢复。本服务不读取屏幕内容、不代替你点击、不收集任何个人信息。可在设置页随时关闭。</string>
 </resources>

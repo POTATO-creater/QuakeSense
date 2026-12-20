@@ -63,13 +63,36 @@ object AlertEffects {
         }
 
         val plan = AlertEffectPlan.from(settings)
-        if (!plan.playSound && !plan.vibrate) return
+        if (!plan.playSound && !plan.vibrate && !plan.voice) return
 
         val appContext = context.applicationContext
+        // v0.2.2：紧急预警先亮屏 + 把闹钟音量拉到最大（无障碍服务同时兜底执行一次）
+        EmergencyEffects.boost(appContext, alert, settings)
         playScope.launch {
             if (plan.playSound) playSound(appContext, plan)
             if (plan.vibrate) vibrate(appContext, plan.vibrationPattern)
         }
+        // v0.2.2：语音播报放在警报音之后，先停掉正在播放的音频避免盖住人声。
+        // 单独起一个协程，不阻塞音效/震动的触发时机。
+        if (plan.voice) {
+            playScope.launch {
+                Thread.sleep(VOICE_DELAY_MS)
+                stopActiveAudio()
+                val script = VoiceScript.build(alert, settings.watchAreas)
+                VoiceAnnouncer.speak(appContext, script)
+            }
+        }
+    }
+
+    /** 停掉正在播放的警报音，给语音让路 */
+    private fun stopActiveAudio() {
+        runCatching {
+            activePlayer?.let { player ->
+                if (player.isPlaying) player.stop()
+                player.release()
+            }
+            activePlayer = null
+        }.onFailure { AppLog.w("停止警报音失败：${it.message}") }
     }
 
     // ------------------------------------------------------------------
@@ -167,6 +190,9 @@ object AlertEffects {
             }
         }.onFailure { AppLog.w("预警震动失败：${it.message}") }
     }
+
+    /** 警报音起播后多久停下来让位给语音播报（避免人声被警报盖住） */
+    private const val VOICE_DELAY_MS = 2_500L
 
     private const val MAX_ALARM_MS = 4_000L
 }
