@@ -117,6 +117,21 @@ class AggregateRepository(
         AppLog.i("AggregateRepository stop")
     }
 
+    /** 网络恢复/看门狗触发：立即重连退避中的聚合连接，并补一次快照 */
+    fun reconnectNow() {
+        if (!running) return
+        remote.reconnectNow()
+        scope.launch(dispatchers.io) {
+            val snapshot = remote.fetchSnapshot()
+            snapshot.forEach { parsed ->
+                if (parsed is AggregateParser.Parsed.Info) {
+                    synchronized(pendingInfo) { pendingInfo += parsed.quake }
+                }
+            }
+            flushPending()
+        }
+    }
+
     private suspend fun handleEew(alert: EewAlert) {
         AggregateAlertBus.publishEew(alert)
         if (!alert.shouldNotify) return
@@ -170,7 +185,8 @@ class AggregateRepository(
     }
 
     companion object {
-        const val FLUSH_INTERVAL_MS = 800L
+        /** v0.2.4 性能：800ms→1200ms，减少 Room 写入与列表重组频次；预警仍走实时总线不受影响 */
+        const val FLUSH_INTERVAL_MS = 1200L
         const val FLUSH_BATCH_SIZE = 20
         const val RECENT_FOR_DEDUPE = 150
     }

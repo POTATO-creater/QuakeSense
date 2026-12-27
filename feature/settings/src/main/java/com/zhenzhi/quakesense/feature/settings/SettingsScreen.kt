@@ -45,8 +45,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.zhenzhi.quakesense.core.common.AccessibilityHelper
 import com.zhenzhi.quakesense.core.common.AccentColor
+import com.zhenzhi.quakesense.core.common.BatteryOptimizationHelper
 import com.zhenzhi.quakesense.core.common.AlertSoundType
 import com.zhenzhi.quakesense.core.common.AlertVibrationPattern
 import com.zhenzhi.quakesense.core.common.LocationMode
@@ -79,6 +82,13 @@ fun SettingsRoute(
     val accessibilityEnabled = remember(settings) {
         AccessibilityHelper.isEmergencyServiceEnabled(context)
     }
+    // v0.2.4：电池优化白名单状态，返回设置页时自动刷新
+    var batteryOptimized by remember {
+        mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        batteryOptimized = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+    }
 
     SettingsScreen(
         settings = settings,
@@ -104,6 +114,12 @@ fun SettingsRoute(
         onEmergencyWakeEnabledChange = viewModel::setEmergencyScreenWakeEnabled,
         accessibilityEnabled = accessibilityEnabled,
         onOpenAccessibilitySettings = { AccessibilityHelper.openAccessibilitySettings(context) },
+        batteryOptimized = batteryOptimized,
+        onRequestBatteryOptimization = {
+            BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context)
+                .onFailure { BatteryOptimizationHelper.openBatterySettings(context) }
+            batteryOptimized = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+        },
         onSimulateAlert = onSimulateAlert,
         onQuietEnabledChange = viewModel::setQuietHoursEnabled,
         onQuietHoursChange = viewModel::setQuietHours,
@@ -152,6 +168,8 @@ fun SettingsScreen(
     onEmergencyWakeEnabledChange: (Boolean) -> Unit,
     accessibilityEnabled: Boolean,
     onOpenAccessibilitySettings: () -> Unit,
+    batteryOptimized: Boolean,
+    onRequestBatteryOptimization: () -> Unit,
     onSimulateAlert: () -> Unit,
     onQuietEnabledChange: (Boolean) -> Unit,
     onQuietHoursChange: (Int, Int) -> Unit,
@@ -225,10 +243,24 @@ fun SettingsScreen(
             SectionCard(title = "地震预警", icon = QuakeIcons.Bell) {
                 SwitchRow(
                     title = "后台持续监听",
-                    subtitle = "常驻通知栏，可收到紧急地震速报",
+                    subtitle = "常驻通知栏，开机自启、断网自动重连，保持持续在线",
                     checked = settings.eewEnabled,
                     onCheckedChange = onEewToggle,
                 )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = if (batteryOptimized) "后台保活：已加入电池优化白名单"
+                    else "后台保活：建议关闭电池优化，避免系统冻结预警长连接",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (batteryOptimized) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onRequestBatteryOptimization,
+                    modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)),
+                ) {
+                    Text(if (batteryOptimized) "查看电池优化设置" else "设置后台保活（关闭电池优化）")
+                }
                 Spacer(Modifier.height(10.dp))
                 SwitchRow(
                     title = "允许通知",

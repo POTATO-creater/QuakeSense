@@ -170,8 +170,8 @@ internal fun resolveUpdateSourceMode(
 data class UserSettings(
     /** 想知道哪些台网的地震（默认含中日 + 4 个全球源） */
     val sources: Set<QuakeSource> = DEFAULT_SOURCES,
-    /** 是否后台常驻监听 EEW */
-    val eewEnabled: Boolean = false,
+    /** 是否后台常驻监听 EEW（v0.2.4 起默认开启，配合开机自启实现持续在线） */
+    val eewEnabled: Boolean = true,
     /** 是否允许发通知 */
     val notifyEnabled: Boolean = true,
     /** 通知阈值：震度视觉档位 >= 该值才提醒。2 = 约等于震度3 / 烈度3 */
@@ -294,7 +294,7 @@ class UserPreferences(private val dataStore: DataStore<Preferences>) {
 
         return UserSettings(
             sources = sources,
-            eewEnabled = this[Keys.EEW_ENABLED] ?: false,
+            eewEnabled = this[Keys.EEW_ENABLED] ?: true,
             notifyEnabled = this[Keys.NOTIFY_ENABLED] ?: true,
             minNotifyTier = (this[Keys.MIN_NOTIFY_TIER] ?: 2).coerceIn(0, 6),
             minNotifyMagnitude = ((this[Keys.MIN_NOTIFY_MAGNITUDE] ?: 0) / 10f).coerceIn(0f, 9f),

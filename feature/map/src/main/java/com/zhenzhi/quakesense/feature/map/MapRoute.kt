@@ -77,6 +77,8 @@ fun MapRoute(
     var selected by remember { mutableStateOf<Earthquake?>(null) }
     // 图例默认折叠，低端机也少一次持续绘制
     var legendExpanded by remember { mutableStateOf(false) }
+    // v0.2.4：P/S 波前默认开启；用户可一键关掉以减少低端机绘制
+    var waveFrontEnabled by remember { mutableStateOf(true) }
 
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -109,6 +111,11 @@ fun MapRoute(
         }
     }
 
+    // 波前参考震中优先级：用户点击的震中 > 从详情页聚焦的震中 > 最新一条有坐标的地震
+    val waveOrigin = selected
+        ?: focusedQuakeId?.let { id -> state.earthquakes.firstOrNull { it.id == id } }
+        ?: state.earthquakes.firstOrNull()
+
     MapScreen(
         state = state,
         userLocation = userLocation,
@@ -117,6 +124,9 @@ fun MapRoute(
         clock = clock,
         selected = selected,
         focusedQuakeId = focusedQuakeId,
+        waveOrigin = waveOrigin,
+        waveFrontEnabled = waveFrontEnabled,
+        onToggleWaveFront = { waveFrontEnabled = !waveFrontEnabled },
         onSelect = { selected = it },
         onDismiss = { selected = null },
         onBack = onBack,
@@ -141,6 +151,9 @@ internal fun MapScreen(
     clock: ClockState,
     selected: Earthquake?,
     focusedQuakeId: String?,
+    waveOrigin: Earthquake?,
+    waveFrontEnabled: Boolean,
+    onToggleWaveFront: () -> Unit,
     onSelect: (Earthquake) -> Unit,
     onDismiss: () -> Unit,
     onBack: () -> Unit,
@@ -188,7 +201,10 @@ internal fun MapScreen(
                 onGrant = onRequestLocationPermission,
             )
 
-            Box(Modifier.fillMaxSize()) {
+            // v0.2.4 修复：地图容器必须用 weight(1f) 而非 fillMaxSize()。
+            // Column 给非 weight 子项的高度上限是无穷，fillMaxSize 会让地图撑破布局、
+            // 把顶部标准时间条挤出可视区（必须滑动才看得见）。weight 才能把剩余空间正确分给地图。
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 // 没有任何震中且也没有定位时，才显示空态；有定位时仍渲染地图让用户看到自己
                 if (state.isEmpty && userLocation?.hasCoordinate != true) {
                     EmptyState(
@@ -203,8 +219,20 @@ internal fun MapScreen(
                         focusedQuakeId = focusedQuakeId,
                         userLocation = userLocation,
                         onMarkerClick = onSelect,
+                        waveOrigin = waveOrigin,
+                        waveFrontEnabled = waveFrontEnabled,
+                        clockTick = clock.tick,
                         modifier = Modifier.fillMaxSize(),
                     )
+                }
+
+                // P/S 波前开关：浮在地图左上角
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                ) {
+                    WaveFrontToggle(enabled = waveFrontEnabled, onToggle = onToggleWaveFront)
                 }
 
                 // 震度/震级图例：浮在地图右下角，默认折叠
@@ -386,6 +414,26 @@ private fun LocationStatusStrip(
         ) {
             Text(if (needPermission) "去授权" else "重新定位", style = MaterialTheme.typography.labelMedium)
         }
+    }
+}
+
+/** P/S 波前开关：浮层按钮，显示两色含义，点一下切换显示 */
+@Composable
+private fun WaveFrontToggle(enabled: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "P/S 波 ${if (enabled) "开" else "关"}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

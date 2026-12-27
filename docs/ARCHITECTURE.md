@@ -277,6 +277,27 @@ init {
 
 **语音播报链**：`AlertEffects.play` → 停警报音 → `VoiceAnnouncer.speakAlert` → `VoiceScript.buildSegments` 生成 key 序列 → `OfflineVoicePlayer` 顺序拼接播放。片段与 `WatchArea.PRESET_CITIES` 下标一一对应（`pN`），改城市列表顺序会导致地名读错，需重新生成片段。
 
+### v0.2.4 地图波前 / 持续在线 / 性能（新增）
+
+| 文件 | 作用 | 改动影响面 |
+| --- | --- | --- |
+| `core/common/SeismicWave.kt` | 纯函数：P 6.0 / S 3.5 km/s 波速、半径、到达秒数、大圆距离、等时圈点列 | 改波速或几何需同步 `SeismicWaveTest` |
+| `core/common/BatteryOptimizationHelper.kt` | 电池优化白名单状态检测、请求忽略、跳转系统设置 | 仅设置页调用，失败回退到系统设置列表 |
+| `feature/map/WaveFrontOverlay.kt` | osmdroid Overlay：按「当前时间 - 发震时刻」现算 P/S 双色波前圈与到用户位置到时气泡 | 每秒只 `mapView.invalidate()`，不触发 Compose 重组 |
+| `feature/map/QuakeMapView.kt` | 震中层与定位层拆为两个 Overlay（定位层 `UserLocationOverlay` 子类）；挂载 `WaveFrontOverlay` | 重新定位只更新 1 个定位点，不重建震中 Marker |
+| `feature/map/MapRoute.kt` | 修复地图容器 `fillMaxSize()`→`weight(1f)`；新增 `WaveFrontToggle`；波前震中优先级 selected > focused > 最新 | 时间条/定位条固定顶部，地图只在剩余空间渲染 |
+| `feature/map/ServerClock.kt` | `ClockState.tick` 每秒自增，仅驱动波前重绘 | 不影响时间字符串格式 |
+| `feature/map/MapViewModel.kt` | `uiState` 加 `distinctUntilChanged` | Room 重吐同数据不再重建 Marker |
+| `core/network/AggregateSocketClient.kt` / `EewSocketClient.kt` | 新增 `reconnectNow()`：无连接时取消退避立即重连 | 已有健康连接不受影响 |
+| `core/network/AggregateRemoteDataSource.kt` / `core/data/AggregateRepository.kt` | 新增 `reconnectNow()` 透传 + 补快照；flush 间隔 800→1200ms | 预警仍走 `AggregateAlertBus` 实时总线 |
+| `core/data/AggregateKeepAlive.kt` | 单例重连桥，解耦后台服务与 AppContainer | 主进程内使用 |
+| `app/KeepAliveReceiver.kt` | 开机/升级/网络恢复广播：拉起预警服务 + 触发聚合重连 | 仅 `eewEnabled` 为真时拉起服务 |
+| `app/QuakeApp.kt` | 注册 `AggregateKeepAlive`；冷启按 `eewEnabled` 自动恢复 `EewService` | 默认 `eewEnabled=true` |
+| `feature/eew/EewService.kt` | 60 秒连接看门狗：RECONNECTING/STOPPED 时加速重连并巡检聚合连接 | scope 取消时自动停止 |
+| `app/AndroidManifest.xml` | `RECEIVE_BOOT_COMPLETED` 权限 + `KeepAliveReceiver` 声明 | 静态广播豁免清单 |
+
+**持续在线链路**：`QuakeApp.onCreate`（冷启恢复服务 + 注册重连桥）／`KeepAliveReceiver`（开机、升级、网络恢复）→ `EewService.start` 前台服务 + `EewSocketClient` / `AggregateSocketClient`（30s ping + 指数退避 + `reconnectNow` 立即重连）→ 服务内 60s 看门狗兜底；设置页引导关闭电池优化以避开 Doze 冻结。
+
 **数据源边界**：情报源进列表/地图/详情/统计，预警源进全屏弹窗，海啸源进海啸页，三者靠 `SourceCategory` 分流，互不串扰。
 两个 API 的字段/时间/等级差异全部在 `AggregateParser` 内归一，上层只见统一领域模型。
 

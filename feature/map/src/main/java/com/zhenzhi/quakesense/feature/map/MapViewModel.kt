@@ -11,6 +11,7 @@ import com.zhenzhi.quakesense.core.network.model.UserLocation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -42,6 +43,8 @@ class MapViewModel(
             val located = all.filter { it.hasLocation }
             MapUiState(earthquakes = located, isEmpty = located.isEmpty())
         }
+        // v0.2.4 性能：Room 重吐相同数据时不再触发地图 Marker 全量重建
+        .distinctUntilChanged()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),

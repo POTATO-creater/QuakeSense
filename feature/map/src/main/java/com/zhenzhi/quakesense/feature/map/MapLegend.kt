@@ -81,6 +81,12 @@ internal fun MapLegend(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                Text(
+                    "P 波（蓝 6.0km/s）先到 · S 波（橙红 3.5km/s）后到",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
                 Text("圆点大小 = 震级", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(5.dp))

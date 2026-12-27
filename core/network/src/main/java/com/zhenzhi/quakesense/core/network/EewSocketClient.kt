@@ -66,6 +66,16 @@ class EewSocketClient(
         AppLog.d("EEW socket stopped")
     }
 
+    /** 网络恢复/看门狗触发：取消退避等待立即重连；已有连接时不动 */
+    fun reconnectNow() {
+        if (!running || webSocket != null) return
+        reconnectJob?.cancel()
+        reconnectJob = null
+        attempt = 0
+        AppLog.i("EEW socket reconnectNow")
+        open()
+    }
+
     private fun open() {
         if (!running) return
         val request = Request.Builder().url(endpoint).build()

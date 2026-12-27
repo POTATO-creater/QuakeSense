@@ -40,6 +40,8 @@ class ServerClock(
     private var serverInstant: Instant? = null
     /** 校准那一刻的本地单调时钟（毫秒），单调时钟不受用户改系统时间影响 */
     private var baseElapsedMs: Long = 0L
+    /** 每秒自增的 tick，仅用于驱动地图 P/S 波前重绘，不参与任何数据计算 */
+    private var tick: Long = 0L
 
     private val fmtCst = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.ofOffset("UTC", ZoneOffset.ofHours(8)))
     private val fmtJst = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.ofOffset("UTC", ZoneOffset.ofHours(9)))
@@ -57,6 +59,7 @@ class ServerClock(
                     jstTime = fmtJst.format(now),
                     cstDate = fmtDateCst.format(now),
                     calibrated = serverInstant != null,
+                    tick = ++tick,
                 )
             }
         }
@@ -110,4 +113,6 @@ data class ClockState(
     val cstDate: String = "----",
     /** true=已用服务器时间校准；false=用设备本地时间（断网或未校时） */
     val calibrated: Boolean = false,
+    /** 每秒自增，用于驱动 P/S 波前动画重绘 */
+    val tick: Long = 0L,
 )

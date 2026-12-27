@@ -136,6 +136,7 @@ class EewService : Service() {
 
         EewCenter.updateConnection(EewConnectionState.CONNECTING)
         socket.start()
+        startWatchdog()
 
         // v0.2.0：订阅聚合通道的预警，与 Wolfx 通道合并进同一弹窗/去重表。
         // Wolfx 已覆盖 jma_eew / cenc_eew / 地方台网，聚合侧跳过 JMA_EEW 避免同一事件弹两次；
@@ -221,6 +222,25 @@ class EewService : Service() {
         }
     }
 
+    /**
+     * 连接看门狗（v0.2.4）：每 60 秒检查一次，把卡在长退避/假离线的连接拉回来。
+     * 只在 socket 处于「无连接」时触发重连，健康长连不受影响；scope 取消时自动停止。
+     */
+    private fun startWatchdog() {
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(WATCHDOG_INTERVAL_MS)
+                val state = EewCenter.connectionState.value
+                if (state == EewConnectionState.RECONNECTING || state == EewConnectionState.STOPPED) {
+                    AppLog.d("预警连接看门狗：状态=$state，加速重连")
+                    socket.reconnectNow()
+                }
+                // 聚合连接同样检查一次（内部判重，健康连接不会被打断）
+                com.zhenzhi.quakesense.core.data.AggregateKeepAlive.triggerReconnect()
+            }
+        }
+    }
+
     private fun updateForegroundText(text: String) {
         runCatching {
             val manager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
@@ -246,6 +266,8 @@ class EewService : Service() {
     companion object {
         /** 去重条目 TTL：1 小时未再更新即视作事件结束 */
         private const val DEDUPE_TTL_MS = 60 * 60 * 1000L
+        /** 连接看门狗巡检间隔 */
+        private const val WATCHDOG_INTERVAL_MS = 60_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(

@@ -131,6 +131,13 @@ class AggregateRemoteDataSource(
         AppLog.i("AggregateRemoteDataSource stop")
     }
 
+    /** 网络恢复/看门狗触发：让处于退避等待中的两条聚合连接立即重连 */
+    fun reconnectNow() {
+        if (!running) return
+        capquakeSocket?.reconnectNow()
+        whewsSocket?.reconnectNow()
+    }
+
     private fun connectionListener(name: String) = object : AggregateSocketClient.Listener {
         override fun onOpen() {
             openSet.add(name)

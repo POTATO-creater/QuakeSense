@@ -70,6 +70,19 @@ class AggregateSocketClient(
         AppLog.d("AggregateSocket stopped: $endpoint")
     }
 
+    /**
+     * 网络恢复/看门狗触发：取消退避等待立即重连。
+     * 已有连接时不动，避免打断健康长连。
+     */
+    fun reconnectNow() {
+        if (!running || webSocket != null) return
+        reconnectJob?.cancel()
+        reconnectJob = null
+        attempt = 0
+        AppLog.i("AggregateSocket reconnectNow: $endpoint")
+        open()
+    }
+
     private fun open() {
         if (!running) return
         val url = endpointOnReconnect?.invoke()?.takeIf { it.isNotBlank() } ?: endpoint
